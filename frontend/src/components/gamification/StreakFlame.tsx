@@ -1,5 +1,4 @@
-import { useRef, useEffect } from 'react'
-import gsap from 'gsap'
+import { Flame } from 'lucide-react'
 
 interface Props {
   currentLen: number
@@ -7,28 +6,23 @@ interface Props {
 }
 
 export function StreakFlame({ currentLen, longestLen }: Props) {
-  const flameRef = useRef<HTMLSpanElement>(null)
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(flameRef.current,
-        { scale: 1.0, filter: 'brightness(1)' },
-        { scale: 1.15, filter: 'brightness(1.3)', duration: 0.8, repeat: -1, yoyo: true, ease: 'sine.inOut' }
-      )
-    })
-    return () => ctx.revert()
-  }, [])
-
+  const active = currentLen > 0
   return (
-    <div className="streak-flame" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <span ref={flameRef} style={{ fontSize: 28 }}>🔥</span>
-      <div>
-        <div style={{ fontWeight: 700, fontSize: 20 }}>{currentLen}</div>
-        <div style={{ fontSize: 12, opacity: 0.6 }}>day streak</div>
+    <div className="streak-flame" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <span className={`icon-tile${active ? ' icon-tile-gold' : ''}`} style={{ width: 36, height: 36 }}>
+        <Flame size={18} strokeWidth={1.75} />
+      </span>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 'var(--text-base)', fontWeight: 500, color: 'var(--text-primary)' }}>
+          <span className="num">{currentLen}</span>-day streak
+        </div>
+        <div className="meta" style={{ fontSize: 'var(--text-xs)' }}>
+          {active ? 'Practise today to keep it going' : 'Speak today to start a new streak'}
+        </div>
       </div>
       {longestLen !== undefined && longestLen > 0 && (
-        <div style={{ fontSize: 12, opacity: 0.5, marginLeft: 8 }}>
-          Best: {longestLen}
+        <div className="meta" style={{ fontSize: 'var(--text-xs)', textAlign: 'right' }}>
+          Best<br /><span className="num" style={{ color: 'var(--text-primary)' }}>{longestLen}</span>
         </div>
       )}
     </div>

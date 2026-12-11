@@ -27,7 +27,7 @@ export default function Sidebar({ profile, currentModuleXp = 0, moduleXpThreshol
   const initials = profile ? getInitials(profile.name, profile.email) : '??';
 
   return (
-    <aside style={{
+    <aside className="app-sidebar" style={{
       width: 240,
       position: 'fixed',
       top: 0,
@@ -67,9 +67,8 @@ export default function Sidebar({ profile, currentModuleXp = 0, moduleXpThreshol
               fontWeight: 500,
               fontFamily: 'var(--font-body)',
               color: isActive ? 'var(--accent-gold)' : 'var(--text-secondary)',
-              background: isActive ? 'var(--accent-gold-muted)' : 'transparent',
-              border: isActive ? '1px solid var(--border-gold)' : '1px solid transparent',
-              transition: 'all 200ms var(--ease-out-expo)',
+              background: isActive ? 'var(--bg-elevated)' : 'transparent',
+              transition: 'background 150ms, color 150ms',
             })}
           >
             {({ isActive }) => (
@@ -126,21 +125,30 @@ export default function Sidebar({ profile, currentModuleXp = 0, moduleXpThreshol
           </div>
           {/* XP bar */}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', marginBottom: 4 }}>
-            <span>XP</span>
+            <span>Module XP</span>
             <span>{profile.xp_total} total</span>
           </div>
           <div style={{ height: 4, background: 'var(--border-subtle)', borderRadius: 'var(--radius-pill)', overflow: 'hidden' }}>
             <div style={{
               height: '100%',
               width: `${xpPct}%`,
-              background: 'linear-gradient(90deg, var(--accent-gold), var(--accent-gold-bright))',
+              background: 'var(--accent-gold)',
               borderRadius: 'inherit',
-              boxShadow: '0 0 8px var(--accent-gold-glow)',
               transition: 'width 600ms var(--ease-out-expo)',
             }} />
           </div>
         </div>
       )}
+
+      {/* Mobile tab bar — the aside is hidden below 768px (see AppShell) */}
+      <nav className="mobile-tabbar" aria-label="Primary">
+        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')}>
+            <Icon size={20} strokeWidth={1.5} />
+            {label.replace('Speaking ', '')}
+          </NavLink>
+        ))}
+      </nav>
     </aside>
   );
 }

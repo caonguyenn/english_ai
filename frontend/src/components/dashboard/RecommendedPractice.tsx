@@ -1,13 +1,29 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { ArrowRight, FileText, MessageCircle, PenLine } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { getGrammarWeaknesses } from '../../services/api'
 import type { GrammarWeakness } from '../../types'
 
 interface Props {
   studentId: string
+  /** Weak areas from the learning profile / skill scores, most important first. */
+  focusAreas?: string[]
 }
 
-export function RecommendedPractice({ studentId }: Props) {
+interface Rec {
+  key: string
+  icon: LucideIcon
+  title: string
+  detail: string
+  to: string
+  primary?: boolean
+}
+
+const pretty = (s: string) => s.replace(/_/g, ' ')
+
+/** "AI coach" recommendations: grammar focus, a speaking focus, and exam practice. */
+export function RecommendedPractice({ studentId, focusAreas = [] }: Props) {
   const navigate = useNavigate()
   const { data: weaknesses } = useQuery<GrammarWeakness[]>({
     queryKey: ['grammar-weaknesses', studentId],
@@ -17,57 +33,53 @@ export function RecommendedPractice({ studentId }: Props) {
   })
 
   const top = weaknesses?.[0]
-
-  if (!top) {
-    return (
-      <div style={{
-        padding: 16,
-        borderRadius: 'var(--radius-lg)',
-        border: '1px solid var(--border-subtle)',
-        background: 'var(--bg-surface)',
-      }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-          Recommended Practice
-        </div>
-        <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>
-          Complete a few sessions to unlock recommended grammar practice.
-        </p>
-      </div>
-    )
+  const recs: Rec[] = []
+  if (top) {
+    recs.push({
+      key: 'grammar', icon: PenLine, primary: true, to: '/practice/grammar',
+      title: `Practise ${pretty(top.category)}`,
+      detail: `A recurring slip — seen in ${top.times_seen} session${top.times_seen !== 1 ? 's' : ''}. Five quick exercises.`,
+    })
   }
+  recs.push(focusAreas[0]
+    ? {
+      key: 'speak', icon: MessageCircle, to: '/playground',
+      title: `Talk it through: ${pretty(focusAreas[0])}`,
+      detail: 'A relaxed free-talk session is the fastest way to build this up.',
+    }
+    : {
+      key: 'speak', icon: MessageCircle, to: '/playground',
+      title: 'Warm up with free talk',
+      detail: 'Pick any topic and speak for five minutes — no scoring pressure.',
+    })
+  recs.push({
+    key: 'mock', icon: FileText, to: '/mock-test',
+    title: 'Check your band with a mock test',
+    detail: 'Full three-part IELTS speaking simulation with examiner-style feedback.',
+  })
 
   return (
-    <div style={{
-      padding: 16,
-      borderRadius: 'var(--radius-lg)',
-      border: '1px solid var(--border-subtle)',
-      background: 'var(--bg-surface)',
-    }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
-        Recommended Practice
+    <section>
+      <div className="section-head">
+        <h3 className="section-title">From your coach</h3>
+        {!top && <span className="meta">Grammar picks unlock after a few sessions</span>}
       </div>
-      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>
-        Focus area: <strong style={{ color: 'var(--text-primary)' }}>{top.category.replace(/_/g, ' ')}</strong>
-      </div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 12 }}>
-        Seen in {top.times_seen} session{top.times_seen !== 1 ? 's' : ''}
-      </div>
-      <button
-        onClick={() => navigate('/practice/grammar')}
-        style={{
-          padding: '8px 16px',
-          background: 'var(--accent-gold)',
-          border: 'none',
-          borderRadius: 'var(--radius-pill)',
-          color: 'var(--text-inverse)',
-          fontSize: 13,
-          fontWeight: 500,
-          cursor: 'pointer',
-          width: '100%',
-        }}
-      >
-        Practice Now
-      </button>
-    </div>
+      <ul className="row-list">
+        {recs.map(({ key, icon: Icon, title, detail, to, primary }) => (
+          <li key={key}>
+            <button className="row" onClick={() => navigate(to)}>
+              <span className={`icon-tile${primary ? ' icon-tile-gold' : ''}`}><Icon size={18} strokeWidth={1.5} /></span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 'var(--text-base)', fontWeight: 500, color: 'var(--text-primary)' }}>
+                  {title}
+                </span>
+                <span className="meta" style={{ display: 'block', marginTop: 2 }}>{detail}</span>
+              </span>
+              <ArrowRight size={16} strokeWidth={1.5} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

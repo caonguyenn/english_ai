@@ -10,8 +10,15 @@ export function VocabularyGrowthWidget({ totalWords, masteredWords }: Props) {
   const countRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
+    const el = countRef.current
+    if (!el) return
+    // Tween a proxy, not el.textContent: reverting a textContent tween wrote the stale value back over React's.
+    const counter = { v: 0 }
     const ctx = gsap.context(() => {
-      gsap.from(countRef.current, { textContent: 0, duration: 1.2, snap: { textContent: 1 }, ease: 'power2.out' })
+      gsap.to(counter, {
+        v: totalWords, duration: 1.2, ease: 'power2.out',
+        onUpdate: () => { el.textContent = String(Math.round(counter.v)) },
+      })
     })
     return () => ctx.revert()
   }, [totalWords])
@@ -19,18 +26,18 @@ export function VocabularyGrowthWidget({ totalWords, masteredWords }: Props) {
   const masteryPct = totalWords > 0 ? Math.round((masteredWords / totalWords) * 100) : 0
 
   return (
-    <div style={{ padding: 16, borderRadius: 12, border: '1px solid var(--border-subtle, #e5e7eb)' }}>
-      <h4 style={{ margin: 0 }}>Vocabulary</h4>
-      <div style={{ fontSize: 32, fontWeight: 700, marginTop: 8 }}>
-        <span ref={countRef}>{totalWords}</span>
-        <span style={{ fontSize: 14, opacity: 0.5, marginLeft: 4 }}>words</span>
+    <section>
+      <div className="eyebrow" style={{ marginBottom: 12 }}>Vocabulary</div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <span ref={countRef} className="display-md num">{totalWords}</span>
+        <span className="meta">words in use</span>
       </div>
-      <div style={{ marginTop: 8, fontSize: 13, opacity: 0.7 }}>
-        {masteredWords} mastered ({masteryPct}%)
+      <div className="progress" style={{ marginTop: 12 }}>
+        <div className="progress-fill" style={{ width: `${masteryPct}%`, background: 'var(--accent-teal)' }} />
       </div>
-      <div style={{ marginTop: 8, height: 6, borderRadius: 3, background: '#e5e7eb' }}>
-        <div style={{ width: `${masteryPct}%`, height: '100%', borderRadius: 3, background: '#16a34a', transition: 'width 0.6s ease' }} />
+      <div className="meta" style={{ marginTop: 8, fontSize: 'var(--text-xs)' }}>
+        {masteredWords} mastered · {masteryPct}%
       </div>
-    </div>
+    </section>
   )
 }
