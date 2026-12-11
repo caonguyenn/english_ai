@@ -192,7 +192,7 @@ export default function MockTestSession() {
             <button
               onClick={() => setPrepPhase('prep')}
               style={{
-                padding: '10px 28px', background: '#6366f1', color: '#fff',
+                padding: '10px 28px', background: 'var(--accent)', color: 'var(--on-accent)',
                 borderRadius: 8, border: 'none', cursor: 'pointer', fontWeight: 600,
               }}
             >

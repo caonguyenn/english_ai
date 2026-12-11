@@ -98,7 +98,7 @@ export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
                     ? '#86efac'
                     : isWrong
                     ? '#fca5a5'
-                    : '#e5e7eb'
+                    : 'var(--border-default)'
                 }`,
                 color: 'var(--text-primary)',
               }}
@@ -113,7 +113,7 @@ export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
           style={{
             marginTop: 16,
             padding: 12,
-            background: result.correct ? '#f0fdf4' : '#fef2f2',
+            background: result.correct ? '#f0fdf4' : 'var(--tint-pink)',
             borderRadius: 8,
           }}
         >
@@ -124,7 +124,7 @@ export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
             {result.explanation}
           </div>
           {result.xp_awarded > 0 && (
-            <div style={{ color: '#16a34a', marginTop: 4, fontWeight: 600 }}>
+            <div style={{ color: 'var(--status-success)', marginTop: 4, fontWeight: 600 }}>
               +{result.xp_awarded} XP
             </div>
           )}

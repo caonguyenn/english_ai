@@ -152,7 +152,7 @@ function ClassCard({ cls, onStart }: { cls: ClassResponse; onStart: () => void }
         <span style={{
           fontSize: 11, fontWeight: 600,
           background: 'var(--accent-gold-muted)',
-          border: '1px solid rgba(201,168,76,0.2)',
+          border: '1px solid var(--accent-soft)',
           borderRadius: 'var(--radius-pill)',
           padding: '2px 8px',
           color: 'var(--accent-gold)',

@@ -30,7 +30,7 @@ export function WordUnlockBadge({ word, xpAwarded }: Props) {
       }}
     >
       🔓 <span>Word unlocked: <em>{word}</em></span>
-      <span style={{ color: '#16a34a' }}>+{xpAwarded} XP</span>
+      <span style={{ color: 'var(--status-success)' }}>+{xpAwarded} XP</span>
     </div>
   )
 }

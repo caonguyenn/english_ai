@@ -105,7 +105,7 @@ export default function SessionBar({ title, xpEarned, onExit, noExit = false, ri
               </span>
               <span style={{
                 background: 'var(--accent-gold-muted)',
-                border: '1px solid rgba(201,168,76,0.3)',
+                border: '1px solid var(--border-accent)',
                 borderRadius: 'var(--radius-pill)',
                 padding: '3px 10px',
                 fontSize: 12,

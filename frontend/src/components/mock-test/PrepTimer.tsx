@@ -38,23 +38,23 @@ export function PrepTimer({ seconds, label, onComplete }: Props) {
 
   return (
     <div style={{ textAlign: 'center' }}>
-      <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 4 }}>{label}</div>
       <div style={{
         fontSize: 36,
         fontWeight: 700,
         fontVariantNumeric: 'tabular-nums',
-        color: isWarning ? '#ef4444' : '#111827',
+        color: isWarning ? '#ef4444' : 'var(--text-primary)',
       }}>
         {mins}:{secs.toString().padStart(2, '0')}
       </div>
-      <div style={{ height: 6, borderRadius: 3, background: '#e5e7eb', marginTop: 8, overflow: 'hidden' }}>
+      <div style={{ height: 6, borderRadius: 3, background: 'var(--border-default)', marginTop: 8, overflow: 'hidden' }}>
         <div
           ref={barRef}
           style={{
             width: `${pct}%`,
             height: '100%',
             borderRadius: 3,
-            background: isWarning ? '#ef4444' : '#6366f1',
+            background: isWarning ? '#ef4444' : 'var(--accent)',
             transition: 'background 0.3s',
           }}
         />

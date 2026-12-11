@@ -14,12 +14,12 @@ Spec: `docs/DESIGN.md`. Constraint: frontend only; no API/schema changes; Nova S
 | # | Phase | Status |
 |---|---|---|
 | 1 | Audit + DESIGN.md + plan | done |
-| 2 | Tokens (light root + dark scope), fonts, ui primitives, Mascot, CoachMessage | |
-| 3 | Dashboard | |
-| 4 | My Modules (ModuleProgress, lesson progress, objectives) | |
-| 5 | Speaking Playground (TopicCard + illustrations, recommended, categories) | |
-| 6 | AI Conversation (dark; Transcript, AudioControls w/ mute, LiveFeedback, summary fix) | |
-| 7 | Responsive QA across pages, hardcoded-colour fixes, screenshots, changelog | |
+| 2 | Tokens (light root + dark scope), fonts, ui primitives, Mascot, CoachMessage | done |
+| 3 | Dashboard | done |
+| 4 | My Modules (ModuleProgress, lesson progress, objectives) | done |
+| 5 | Speaking Playground (TopicCard + illustrations, recommended, categories) | done |
+| 6 | AI Conversation (dark; Transcript, AudioControls w/ mute, LiveFeedback, summary fix) | done |
+| 7 | Responsive QA across pages, hardcoded-colour fixes, screenshots, changelog | done |
 
 ## Risks
 - Light flip exposes hardcoded dark colours on untouched pages → phase 7 screenshot sweep.

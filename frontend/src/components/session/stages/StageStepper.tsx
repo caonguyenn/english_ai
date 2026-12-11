@@ -20,8 +20,8 @@ export function StageStepper({ stage }: Props) {
               textAlign: 'center',
               fontSize: 13,
               fontWeight: isActive ? 700 : 400,
-              background: isActive ? '#4f46e5' : isDone ? '#e0e7ff' : '#f3f4f6',
-              color: isActive ? '#fff' : isDone ? '#4338ca' : '#6b7280',
+              background: isActive ? 'var(--accent)' : isDone ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+              color: isActive ? 'var(--on-accent)' : isDone ? 'var(--accent)' : 'var(--text-muted)',
             }}
           >
             {isDone ? '✓ ' : ''}{label}

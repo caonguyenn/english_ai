@@ -23,8 +23,8 @@ export function PartStepper({ currentPart }: Props) {
               textAlign: 'center',
               fontSize: 13,
               fontWeight: 600,
-              background: isActive ? '#6366f1' : isDone ? '#e0e7ff' : '#f3f4f6',
-              color: isActive ? '#fff' : '#374151',
+              background: isActive ? 'var(--accent)' : isDone ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+              color: isActive ? 'var(--on-accent)' : 'var(--text-primary)',
               whiteSpace: 'pre-line',
               borderRight: num < 3 ? '1px solid rgba(0,0,0,0.08)' : undefined,
             }}

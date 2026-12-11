@@ -104,13 +104,13 @@ export default function LoginPage() {
         <div style={{
           position: 'absolute', top: '10%', left: '10%',
           width: 300, height: 300, borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(201,168,76,0.08) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, var(--accent-soft) 0%, transparent 70%)',
           pointerEvents: 'none',
         }} />
         <div style={{
           position: 'absolute', bottom: '10%', right: '10%',
           width: 300, height: 300, borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(45,212,191,0.08) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, var(--tint-mint) 0%, transparent 70%)',
           pointerEvents: 'none',
         }} />
 
@@ -134,7 +134,7 @@ export default function LoginPage() {
                 <div style={{
                   width: 36, height: 36, borderRadius: 'var(--radius-md)',
                   background: 'var(--accent-gold-muted)',
-                  border: '1px solid rgba(201,168,76,0.25)',
+                  border: '1px solid var(--accent-soft)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   flexShrink: 0,
                 }}>
@@ -310,7 +310,7 @@ function SubmitBtn({ loading, children }: { loading: boolean; children: React.Re
       style={{
         width: '100%',
         padding: '12px 0',
-        background: loading ? 'rgba(201,168,76,0.5)' : 'var(--accent-gold)',
+        background: loading ? 'var(--border-accent)' : 'var(--accent-gold)',
         border: 'none',
         borderRadius: 'var(--radius-pill)',
         color: 'var(--text-inverse)',

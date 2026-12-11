@@ -19,13 +19,13 @@ export default function MockTestHome() {
         <div style={{
           padding: 28,
           borderRadius: 16,
-          border: '2px solid #6366f1',
+          border: '2px solid var(--accent)',
           background: 'linear-gradient(135deg, #f5f3ff, #eef2ff)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
             <span style={{
-              background: '#6366f1',
-              color: '#fff',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
               padding: '2px 10px',
               borderRadius: 4,
               fontSize: 11,
@@ -35,7 +35,7 @@ export default function MockTestHome() {
             }}>
               PREMIUM
             </span>
-            <span style={{ fontWeight: 700, fontSize: 18, color: '#111827' }}>
+            <span style={{ fontWeight: 700, fontSize: 18, color: 'var(--text-primary)' }}>
               Full IELTS Speaking Simulation
             </span>
           </div>
@@ -52,12 +52,12 @@ export default function MockTestHome() {
                     width: 64,
                     fontSize: 12,
                     fontWeight: 600,
-                    color: '#6366f1',
+                    color: 'var(--accent)',
                     flexShrink: 0,
                   }}>
                     {part}
                   </span>
-                  <span style={{ fontSize: 14, color: '#374151' }}>{desc}</span>
+                  <span style={{ fontSize: 14, color: 'var(--text-primary)' }}>{desc}</span>
                 </div>
               ))}
             </div>
@@ -66,7 +66,7 @@ export default function MockTestHome() {
           <div style={{
             padding: '12px 16px',
             borderRadius: 8,
-            background: 'rgba(99,102,241,0.08)',
+            background: 'var(--accent-soft)',
             marginBottom: 20,
             fontSize: 13,
             color: '#4b5563',
@@ -85,8 +85,8 @@ export default function MockTestHome() {
               gap: 8,
               width: '100%',
               padding: '14px 32px',
-              background: '#6366f1',
-              color: '#fff',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
               borderRadius: 10,
               border: 'none',
               cursor: 'pointer',
@@ -94,8 +94,8 @@ export default function MockTestHome() {
               fontSize: 15,
               transition: 'background 200ms',
             }}
-            onMouseOver={e => { (e.currentTarget as HTMLButtonElement).style.background = '#4f46e5' }}
-            onMouseOut={e => { (e.currentTarget as HTMLButtonElement).style.background = '#6366f1' }}
+            onMouseOver={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--accent)' }}
+            onMouseOut={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--accent)' }}
           >
             Start Mock Test
           </button>

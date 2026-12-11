@@ -148,7 +148,7 @@ export default function ProfilePage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
               <div style={{
                 width: 80, height: 80, borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--accent-gold-muted), rgba(45,212,191,0.1))',
+                background: 'linear-gradient(135deg, var(--accent-gold-muted), var(--tint-mint))',
                 border: '2px solid var(--accent-gold)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 28, fontWeight: 700, color: 'var(--accent-gold)',

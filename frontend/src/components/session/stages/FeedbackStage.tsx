@@ -77,8 +77,8 @@ export function FeedbackStage({ sessionId, onClose }: Props) {
         style={{
           marginTop: 24,
           padding: '12px 32px',
-          background: '#4f46e5',
-          color: '#fff',
+          background: 'var(--accent)',
+          color: 'var(--on-accent)',
           borderRadius: 8,
           border: 'none',
           cursor: 'pointer',

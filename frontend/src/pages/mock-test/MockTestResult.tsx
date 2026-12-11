@@ -17,7 +17,7 @@ function CriterionRow({ label, value }: CriterionRowProps) {
     <div style={{ marginBottom: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 14 }}>
         <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{label}</span>
-        <span style={{ fontFamily: 'var(--font-mono)', color: '#6366f1', fontWeight: 600 }}>
+        <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent)', fontWeight: 600 }}>
           {value != null ? value.toFixed(1) : '—'}
         </span>
       </div>
@@ -28,7 +28,7 @@ function CriterionRow({ label, value }: CriterionRowProps) {
             width: `${pct}%`,
             height: '100%',
             borderRadius: 5,
-            background: 'linear-gradient(90deg, #6366f1, #818cf8)',
+            background: 'linear-gradient(90deg, var(--accent), #818cf8)',
           }}
         />
       </div>
@@ -87,8 +87,8 @@ export default function MockTestResult() {
             onClick={() => navigate('/dashboard')}
             style={{
               padding: '10px 24px',
-              background: '#6366f1',
-              color: '#fff',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
               borderRadius: 8,
               border: 'none',
               cursor: 'pointer',
@@ -128,8 +128,8 @@ export default function MockTestResult() {
             onClick={() => navigate('/mock-test')}
             style={{
               padding: '10px 24px',
-              background: '#6366f1',
-              color: '#fff',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
               borderRadius: 8,
               border: 'none',
               cursor: 'pointer',
@@ -183,17 +183,17 @@ export default function MockTestResult() {
           textAlign: 'center',
           padding: '32px 24px',
           background: 'linear-gradient(135deg, #f5f3ff, #eef2ff)',
-          border: '2px solid #6366f1',
+          border: '2px solid var(--accent)',
           borderRadius: 16,
           marginBottom: 32,
         }}>
-          <div style={{ fontSize: 13, color: '#6366f1', fontWeight: 600, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 600, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Overall Band Estimate
           </div>
-          <div style={{ fontSize: 64, fontWeight: 800, color: '#4f46e5', lineHeight: 1 }}>
+          <div style={{ fontSize: 64, fontWeight: 800, color: 'var(--accent)', lineHeight: 1 }}>
             {data.band_overall != null ? data.band_overall.toFixed(1) : '—'}
           </div>
-          <div style={{ fontSize: 13, color: '#6b7280', marginTop: 8 }}>out of 9.0</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>out of 9.0</div>
         </div>
 
         {/* Criterion bars */}
@@ -225,7 +225,7 @@ export default function MockTestResult() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>Pronunciation</strong>
-            <span style={{ fontSize: 11, background: '#f3f4f6', padding: '2px 8px', borderRadius: 4, color: '#6b7280', fontWeight: 600 }}>
+            <span style={{ fontSize: 11, background: 'var(--bg-elevated)', padding: '2px 8px', borderRadius: 4, color: 'var(--text-muted)', fontWeight: 600 }}>
               COMING SOON
             </span>
           </div>
@@ -243,8 +243,8 @@ export default function MockTestResult() {
             onClick={() => navigate('/mock-test')}
             style={{
               padding: '10px 24px',
-              background: '#6366f1',
-              color: '#fff',
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
               borderRadius: 8,
               border: 'none',
               cursor: 'pointer',

@@ -30,13 +30,13 @@ export function CueCard({ topic, bullets }: Props) {
       <div style={{ fontWeight: 700, marginBottom: 12, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#92400e' }}>
         Cue Card
       </div>
-      <div style={{ fontStyle: 'italic', marginBottom: 16, fontSize: 16, color: '#1f2937', lineHeight: 1.5 }}>
+      <div style={{ fontStyle: 'italic', marginBottom: 16, fontSize: 16, color: 'var(--text-primary)', lineHeight: 1.5 }}>
         {topic}
       </div>
-      <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 6 }}>You should say:</div>
+      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6 }}>You should say:</div>
       <ul style={{ margin: '0', paddingLeft: 20, lineHeight: 1.9 }}>
         {bullets.map((b, i) => (
-          <li key={i} style={{ fontSize: 14, color: '#374151' }}>{b}</li>
+          <li key={i} style={{ fontSize: 14, color: 'var(--text-primary)' }}>{b}</li>
         ))}
       </ul>
     </div>

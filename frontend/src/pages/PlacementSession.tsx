@@ -9,6 +9,7 @@ import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useAudioPlayback } from '../hooks/useAudioPlayback';
 import { useTranscriptSync } from '../hooks/useTranscriptSync';
 import { StatusIndicator } from '../components/StatusIndicator';
+import { Mascot } from '../components/mascot/Mascot';
 import { MicButton } from '../components/MicButton';
 import type { Message, StudentProfile } from '../types';
 
@@ -214,7 +215,7 @@ export default function PlacementSession() {
             gap: 16,
             textAlign: 'center',
           }}>
-            <div style={{ fontSize: 48 }}>🎧</div>
+            <Mascot expression="listening" size={120} />
             <p style={{ fontSize: '1.125rem', color: 'var(--text-secondary)' }}>
               Your assessment will begin shortly
             </p>
@@ -352,7 +353,7 @@ function PlacementResultScreen({ result, isConfirming, onConfirm }: PlacementRes
           disabled={isConfirming}
           style={{
             padding: '13px 32px',
-            background: isConfirming ? 'rgba(201,168,76,0.5)' : 'var(--accent-gold)',
+            background: isConfirming ? 'var(--border-accent)' : 'var(--accent-gold)',
             border: 'none',
             borderRadius: 'var(--radius-pill)',
             color: 'var(--text-inverse)',
