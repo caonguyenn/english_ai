@@ -1,5 +1,5 @@
-import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, MessagesSquare, User, MessageCircle, AudioLines } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, BookOpen, MessagesSquare, User, MessageCircle } from 'lucide-react';
 import type { StudentProfile } from '../../types';
 
 interface SidebarProps {
@@ -12,16 +12,11 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/modules', label: 'My Modules', icon: BookOpen },
   { to: '/playground', label: 'Speaking Playground', icon: MessagesSquare },
-  { to: '/conversation', label: 'AI Conversation', icon: AudioLines },
   { to: '/profile', label: 'Profile', icon: User },
 ] as const;
 
 /** Navy sidebar on every light page (dark token scope); collapses to a tab bar < 768px. */
 export default function Sidebar({ profile, currentModuleXp = 0, moduleXpThreshold = 500 }: SidebarProps) {
-  const { pathname } = useLocation();
-  // Live conversations live under /playground/:topic and /class/:id; highlight "AI Conversation" there.
-  const inConversation = /^\/(playground\/[^/]+|class\/)/.test(pathname);
-  const activeFor = (to: string, isActive: boolean) => isActive || (to === '/conversation' && inConversation);
   const xpPct = moduleXpThreshold > 0 ? Math.min((currentModuleXp / moduleXpThreshold) * 100, 100) : 0;
 
   return (
@@ -46,15 +41,14 @@ export default function Sidebar({ profile, currentModuleXp = 0, moduleXpThreshol
           <NavLink
             key={to}
             to={to}
-            end={to === '/playground'}
-            style={({ isActive: routeActive }) => { const isActive = activeFor(to, routeActive); return {
+            style={({ isActive }) => ({
               display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px',
               borderRadius: 'var(--radius-md)', textDecoration: 'none',
               fontSize: 14, fontWeight: isActive ? 600 : 500, fontFamily: 'var(--font-body)',
               color: isActive ? 'var(--navy)' : 'var(--text-secondary)',
               background: isActive ? 'var(--yellow)' : 'transparent',
               transition: 'background 150ms, color 150ms',
-            }; }}
+            })}
           >
             <Icon size={18} strokeWidth={1.75} />
             {label}
@@ -85,9 +79,9 @@ export default function Sidebar({ profile, currentModuleXp = 0, moduleXpThreshol
       {/* Mobile tab bar — the aside chrome is hidden below 768px (see AppShell) */}
       <nav className="mobile-tabbar" aria-label="Primary mobile">
         {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === '/playground'} className={({ isActive }) => (activeFor(to, isActive) ? 'active' : '')}>
+          <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')}>
             <Icon size={20} strokeWidth={1.75} />
-            {label.replace('Speaking ', '').replace('AI ', '')}
+            {label.replace('Speaking ', '')}
           </NavLink>
         ))}
       </nav>
