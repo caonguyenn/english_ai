@@ -43,3 +43,8 @@ logs/
 
 # ── Misc artifacts ────────────────────────────────────────────────────────────
 *.html.artifact.json
+
+# ── Local agent / tooling state ──────────────────────────────────────────────
+.claude/
+**/.claude/
+.codegraph/
