@@ -31,7 +31,7 @@ An AI-native English learning platform where every lesson is a live conversation
 |---|---|
 | Frontend | React 18 + Vite + TypeScript |
 | Backend | Python 3.12 + FastAPI + asyncio WebSocket |
-| AI Model | Amazon Nova Sonic (`amazon.nova-sonic-v1:0`) via AWS Bedrock |
+| AI Model | Amazon Nova Sonic (`amazon.nova-2-sonic-v1:0`) via AWS Bedrock |
 | Database | PostgreSQL (async via SQLAlchemy + Alembic) |
 | Cache | Redis (session state, rate limiting, connection registry) |
 | Storage | S3-compatible object storage (optional audio archive) |
@@ -282,7 +282,7 @@ This is the core real-time service. Mirrors the reference `BedrockStreamManager`
 1. Validate JWT from WebSocket handshake headers
 2. Fetch student profile + last 3 session summaries from DB
 3. Build dynamic system prompt (see Section 9)
-4. Open bidirectional Bedrock stream with `amazon.nova-sonic-v1:0`
+4. Open bidirectional Bedrock stream with `amazon.nova-2-sonic-v1:0`
 5. Register tools: `record_skill_score`, `trigger_level_up`
 
 **During session:**

@@ -130,7 +130,7 @@ AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 COGNITO_USER_POOL_ID=
 COGNITO_APP_CLIENT_ID=
-BEDROCK_MODEL_ID=amazon.nova-sonic-v1:0
+BEDROCK_MODEL_ID=amazon.nova-2-sonic-v1:0
 NOVA_ANALYSIS_MODEL_ID=amazon.nova-lite-v1:0
 INTERNAL_SECRET=change-me-in-production
 ```

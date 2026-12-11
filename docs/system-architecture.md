@@ -378,7 +378,7 @@ COGNITO_APP_CLIENT_ID=***
 COGNITO_REGION=us-east-1
 
 # Bedrock
-BEDROCK_MODEL_ID=amazon.nova-sonic-v1:0
+BEDROCK_MODEL_ID=amazon.nova-2-sonic-v1:0
 NOVA_ANALYSIS_MODEL_ID=amazon.nova-lite-v1:0
 
 # App

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     COGNITO_REGION: str = "us-east-1"
 
     # Bedrock
-    BEDROCK_MODEL_ID: str = "amazon.nova-sonic-v1:0"
+    BEDROCK_MODEL_ID: str = "amazon.nova-2-sonic-v1:0"
     NOVA_ANALYSIS_MODEL_ID: str = "amazon.nova-lite-v1:0"
 
     # S3

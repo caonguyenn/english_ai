@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     COGNITO_USER_POOL_ID: str = ""
     COGNITO_APP_CLIENT_ID: str = ""
     AWS_REGION: str = "us-east-1"
-    BEDROCK_MODEL_ID: str = "amazon.nova-sonic-v1:0"
+    BEDROCK_MODEL_ID: str = "amazon.nova-2-sonic-v1:0"  # nova-sonic-v1:0 reached end of life on Bedrock
     ENVIRONMENT: str = "production"
     INTERNAL_SECRET: str = ""
     REST_BASE_URL: str = "http://localhost:8000"

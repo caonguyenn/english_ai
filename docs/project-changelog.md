@@ -18,6 +18,13 @@
 - **High (WS):** Nova Sonic ~8-min connection cap → stream rotation at `SESSION_ROTATE_SECONDS` (360) with condensed history; `close()` no longer leaks tasks; WS validates session ownership/type/ref before opening Bedrock; `session_id` must be a UUID.
 - **High (frontend):** Refresh token moved to HttpOnly cookie (`/auth/session|refresh|logout`), silent refresh + single-flight 401 retry, reload keeps the user logged in; React Query cache cleared on logout; bounded analysis polling with failed/unavailable states; grammar double-submit guard; IELTS Part 2 cue card via `show_cue_card` tool → `cueCard` WS event; no orphan WS on early unmount.
 
+### Fixed — found by running docker compose end-to-end (2026-12-11)
+- **Critical:** `amazon.nova-sonic-v1:0` reached end of life on Bedrock — every speech session failed. Default is now `amazon.nova-2-sonic-v1:0` (verified live: stream accepts the existing event protocol and survives rotation).
+- **Critical:** Celery worker never registered `summarize_session` (`autodiscover_tasks(["app.tasks"])` only imports `app.tasks.tasks`) — every post-session job was discarded. Now `conf.include`.
+- **High:** Sync Celery engine relied on SQLAlchemy's default Postgres driver; 2.1 switched to psycopg v3 (not installed). Driver now explicit `+psycopg2`; SQLAlchemy capped `<2.1`.
+- **High:** ws image installed `aws-sdk-bedrock-runtime` 0.14 (no bidirectional-stream API). Smithy SDK pinned to tested 0.2.x set. Backend adds missing `packaging` (kombu import).
+- Build: `.dockerignore` for backend/ws/frontend (host deps, env files and caches stay out of images); Postgres host port overridable via `POSTGRES_HOST_PORT`.
+
 ### Added
 - Profile page: "What your tutor remembers" (AI memories) and "Words unlocked" sections.
 - Migration `21b20bfc8723`: `xp_ledger`, `sessions.analysis_status`, skill_scores dedupe + unique constraint.

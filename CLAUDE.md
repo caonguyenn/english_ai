@@ -39,7 +39,7 @@ english-ai-platform/
 | Frontend | React 18 + Vite + TypeScript + GSAP |
 | Backend REST | Python 3.12 + FastAPI — port **8000** |
 | Backend WS | Python 3.12 + FastAPI WebSocket — port **8080** (separate process) |
-| AI (speech) | `amazon.nova-sonic-v1:0` via AWS Bedrock Smithy SDK (`us-east-1`) |
+| AI (speech) | `amazon.nova-2-sonic-v1:0` via AWS Bedrock Smithy SDK (`us-east-1`) |
 | AI (analysis) | `amazon.nova-lite-v1:0` via boto3 `bedrock-runtime` `converse()` |
 | Auth | AWS Cognito — User Pool + Identity Pool |
 | Database | PostgreSQL 16 + SQLAlchemy 2.x async + Alembic |
@@ -412,7 +412,7 @@ COGNITO_APP_CLIENT_ID=
 COGNITO_REGION=us-east-1
 
 # Bedrock
-BEDROCK_MODEL_ID=amazon.nova-sonic-v1:0
+BEDROCK_MODEL_ID=amazon.nova-2-sonic-v1:0
 NOVA_ANALYSIS_MODEL_ID=amazon.nova-lite-v1:0
 
 # S3
