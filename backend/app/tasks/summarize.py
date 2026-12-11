@@ -36,7 +36,7 @@ def summarize_session(self, session_id: str) -> None:  # type: ignore[override]
     from app.core.config import settings
     from app.db.models.session import Session as SessionModel
 
-    sync_url = settings.DATABASE_URL.replace("+asyncpg", "")
+    sync_url = settings.DATABASE_URL.replace("+asyncpg", "+psycopg2")  # explicit: SQLAlchemy 2.1 defaults to psycopg v3
     engine = create_engine(sync_url, pool_pre_ping=True)
     SyncSession = sessionmaker(engine)
 
