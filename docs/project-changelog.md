@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Changed — premium UI refinement: Dashboard, My Modules, Playground (2026-12-11)
+- New `frontend/src/styles/design-system.css` on top of existing tokens: type scale (`--text-*`, `--display-*`), `.eyebrow/.display-*/.meta/.num`, `.btn-primary/.btn-ghost`, `.progress`, hairline `.row-list`, `.icon-tile`, `.tile`, responsive grids. Gold glow/gradients removed from these pages; gold reserved for CTAs, active state, progress. `--text-muted` lifted `#4A506A → #6E7491` (was ~2.5:1 contrast).
+- Dashboard split into `components/dashboard/{ContinueLearningHero,TodayGoal,SkillProgressList,RecentActivityList}`; `RecommendedPractice` is now the "From your coach" list. Modules page is a vertical learning path. Playground: daily topic, theme groups, lucide icons (no emoji), level + duration; presentation data in `pages/playground/topic-catalog.ts` (+ tests).
+- Mobile: bottom tab bar replaces the hidden sidebar (previously no nav < 768px).
+- **Fixed:** skill bars always 0 (read non-existent `progress.skill_averages`; now learning-profile bands); vocab counter stuck at 0 (GSAP revert clobbered text); sidebar module XP bar always 0; light-theme colors in `VocabularyGrowthWidget`/`AchievementBadge`; playground showed blank descriptions / "Band null+" (seeded topics have NULL `description`/`difficulty_band`).
+
 ### Fixed — assistant transcript ran ahead of audio (2026-12-11)
 - **Medium (UX):** Nova emits each segment's SPECULATIVE text *before* its audio; the frontend rendered it immediately while the audio was still queued. New `TranscriptSyncManager` (`frontend/src/services/transcriptSync.ts`) buffers speculative text and reveals it sentence-by-sentence against the AudioContext playback clock (approximate, sentence-level — Nova gives no word timestamps). FINAL text is committed when the segment's audio finishes. Barge-in (marker or `stopReason: INTERRUPTED`) flushes audio, keeps only the spoken part, and drops stale audio/text by `contentId`/response; connection loss finalizes all bubbles.
 - `useAudioPlayback` logic moved into `AudioPlaybackManager` (same single-context scheduling; `enqueue` now returns `{start,end}`). `SessionWebSocket` content callbacks now carry `NovaContentMeta`. Frontend unit tests added: `npm test` (Node built-in runner, no new deps). Backend/ws unchanged — it already relays events verbatim and keeps FINAL-only transcripts.
