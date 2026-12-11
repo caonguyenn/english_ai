@@ -50,5 +50,19 @@ export function useAudioPlayback() {
     nextPlayAtRef.current = 0;
   }, []);
 
-  return { enqueueAudio, enqueueBase64Audio, clearQueue };
+  const isPlaying = useCallback(() => {
+    const ctx = audioCtxRef.current;
+    if (!ctx || ctx.state === 'closed') return false;
+    return ctx.currentTime < nextPlayAtRef.current + 0.3;
+  }, []);
+
+  const close = useCallback(() => {
+    clearQueue();
+    if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+      audioCtxRef.current.close();
+      audioCtxRef.current = null;
+    }
+  }, [clearQueue]);
+
+  return { enqueueAudio, enqueueBase64Audio, clearQueue, isPlaying, close };
 }

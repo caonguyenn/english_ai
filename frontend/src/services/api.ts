@@ -18,18 +18,53 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
-// ── Response interceptor: redirect to login on 401 ───────────────────────────
+// ── Response interceptor: refresh on 401 (single-flight via refreshAccessToken) ─
 api.interceptors.response.use(
   (response) => response,
-  (error: unknown) => {
-    const axiosError = error as { response?: { status: number } };
-    if (axiosError.response?.status === 401) {
-      useAuthStore.getState().logout();
-      window.location.href = '/auth/login';
+  async (error: unknown) => {
+    const axiosError = error as {
+      response?: { status: number };
+      config?: InternalAxiosRequestConfig & { _retried?: boolean };
+    };
+    const originalRequest = axiosError.config;
+    // /auth/* failures are handled by their callers (a 401 from /auth/refresh on page load just
+    // means "logged out" — redirecting here would reload-loop the login page). Retry at most once.
+    if (
+      axiosError.response?.status !== 401 ||
+      !originalRequest ||
+      originalRequest._retried ||
+      originalRequest.url?.startsWith('/auth/')
+    ) {
+      return Promise.reject(error);
     }
-    return Promise.reject(error);
+
+    try {
+      const newToken = await refreshAccessToken();
+      originalRequest._retried = true;
+      originalRequest.headers.Authorization = `Bearer ${newToken}`;
+      return api.request(originalRequest);
+    } catch {
+      void useAuthStore.getState().logout();
+      if (window.location.pathname !== '/auth/login') window.location.href = '/auth/login';
+      return Promise.reject(error);
+    }
   },
 );
+
+let refreshPromise: Promise<string> | null = null;
+
+/** Exchange the HttpOnly refresh cookie for a new access token. Single-flight: concurrent
+ *  callers (401 interceptor, scheduled timer, app init) share one request. */
+export function refreshAccessToken(): Promise<string> {
+  refreshPromise ??= api
+    .post<{ access_token: string; expires_in: number }>('/auth/refresh', {}, { withCredentials: true })
+    .then(({ data }) => {
+      useAuthStore.getState().setAccessToken(data.access_token);
+      return data.access_token;
+    })
+    .finally(() => { refreshPromise = null; });
+  return refreshPromise;
+}
 
 // ── Feedback + Memory (Phase 2) ──────────────────────────────────────────────
 export const getSessionAnalysis = (sessionId: string) =>
@@ -78,3 +113,10 @@ export const getClassStages = (classId: string) =>
 
 export const patchSessionStage = (sessionId: string, stage: number) =>
   api.patch(`/sessions/${sessionId}/stage`, { stage }).then(r => r.data)
+
+// ── Auth session cookie (review fixes) ────────────────────────────────────────
+export const storeRefreshToken = (refreshToken: string): Promise<void> =>
+  api.post('/auth/session', { refresh_token: refreshToken }, { withCredentials: true }).then(() => {})
+
+export const logoutSession = (): Promise<void> =>
+  api.post('/auth/logout', {}, { withCredentials: true }).then(() => {})

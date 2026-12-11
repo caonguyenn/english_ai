@@ -43,22 +43,50 @@ interface FeedbackPanelsProps {
 }
 
 function FeedbackPanels({ sessionId, studentId }: FeedbackPanelsProps) {
-  const { data: analysis, isLoading: analysisLoading } = useQuery<AnalysisResult>({
+  const { data: analysis, isLoading: analysisLoading, isError: analysisError } = useQuery<AnalysisResult>({
     queryKey: ['session-analysis', sessionId],
     queryFn: () => getSessionAnalysis(sessionId) as Promise<AnalysisResult>,
     staleTime: 30_000,
+    refetchInterval: (query) => {
+      const data = query.state.data as AnalysisResult | undefined;
+      if (data?.status !== 'pending') return false;
+      return query.state.dataUpdateCount < 40 ? 3000 : false;
+    },
   });
 
-  const { data: profile } = useQuery<LearningProfile>({
+  const { data: profile, isError: profileError } = useQuery<LearningProfile>({
     queryKey: ['student-profile', studentId],
     queryFn: () => getStudentProfile(studentId) as Promise<LearningProfile>,
     staleTime: 60_000,
+    refetchInterval: (query) => {
+      const data = query.state.data as LearningProfile | undefined;
+      if (data?.status !== 'pending') return false;
+      return query.state.dataUpdateCount < 40 ? 3000 : false;
+    },
   });
 
   const isPending =
     analysisLoading ||
     analysis?.status === 'pending' ||
     profile?.status === 'pending';
+
+  if (analysisError || profileError || analysis?.status === 'failed' || analysis?.status === 'unavailable') {
+    return (
+      <div style={{
+        padding: '24px',
+        textAlign: 'center',
+        color: 'var(--text-muted)',
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 12,
+      }}>
+        <p style={{ fontSize: 14 }}>
+          {analysis?.status === 'unavailable'
+            ? 'No analysis available for this session.'
+            : 'Analysis is taking longer than usual. Check back from your History later.'}
+        </p>
+      </div>
+    );
+  }
 
   if (isPending) {
     return (

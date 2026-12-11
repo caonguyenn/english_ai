@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { gsap } from 'gsap';
-import { api, getStreak, getAchievements, getVocabulary } from '../../services/api';
+import { api, getStreak, getAchievements, getVocabulary, getStudentMemories, getWordUnlocks } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import AppShell from '../../components/layout/AppShell';
 import { StreakFlame } from '../../components/gamification/StreakFlame';
 import { AchievementsGrid } from '../../components/gamification/AchievementsGrid';
 import { VocabularyGrowthWidget } from '../../components/vocab/VocabularyGrowthWidget';
-import type { Streak, Achievement, VocabularyWord } from '../../types';
+import { WordUnlockBadge } from '../../components/vocab/WordUnlockBadge';
+import type { Streak, Achievement, VocabularyWord, Memory, WordUnlock } from '../../types';
 
 interface ProgressResponse {
   xp_total: number;
@@ -49,7 +50,6 @@ function SkeletonBlock({ w = '100%', h = 20 }: { w?: string | number; h?: number
 export default function ProfilePage() {
   const profile = useAuthStore((s) => s.profile);
   const setProfile = useAuthStore((s) => s.setProfile);
-  const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
   const [editName, setEditName] = useState('');
   const [editOpen, setEditOpen] = useState(false);
@@ -85,6 +85,18 @@ export default function ProfilePage() {
     enabled: !!profile?.id,
   });
 
+  const { data: memories } = useQuery<Memory[]>({
+    queryKey: ['memories', profile?.id],
+    queryFn: () => getStudentMemories(profile!.id) as Promise<Memory[]>,
+    enabled: !!profile?.id,
+  });
+
+  const { data: wordUnlocks } = useQuery<WordUnlock[]>({
+    queryKey: ['word-unlocks', profile?.id],
+    queryFn: () => getWordUnlocks(profile!.id) as Promise<WordUnlock[]>,
+    enabled: !!profile?.id,
+  });
+
   const totalWords = vocab?.length ?? 0;
   const masteredWords = vocab?.filter((v) => v.mastery_score >= 80).length ?? 0;
 
@@ -105,7 +117,6 @@ export default function ProfilePage() {
     try {
       await api.put(`/students/${profile.id}`, { name: editName.trim() });
       setProfile({ ...profile, name: editName.trim() });
-      await queryClient.invalidateQueries({ queryKey: ['profile'] });
       setEditOpen(false);
     } catch {
       // show error in future
@@ -340,6 +351,59 @@ export default function ProfilePage() {
           <div>
             <VocabularyGrowthWidget totalWords={totalWords} masteredWords={masteredWords} />
           </div>
+
+          {/* AI Memories */}
+          {memories && memories.length > 0 && (
+            <div style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '24px',
+            }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 16 }}>
+                What your tutor remembers
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {memories.slice(0, 8).map((mem) => (
+                  <div
+                    key={mem.id}
+                    style={{
+                      padding: '12px 16px',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-md)',
+                    }}
+                  >
+                    <div style={{ fontSize: 13, color: 'var(--text-primary)' }}>
+                      {mem.memory_value}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, textTransform: 'capitalize' }}>
+                      {mem.memory_type.replace(/_/g, ' ')} · {mem.confidence_score}% confidence
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Word Unlocks */}
+          {wordUnlocks && wordUnlocks.length > 0 && (
+            <div style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '24px',
+            }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 16 }}>
+                Words Unlocked
+              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                {wordUnlocks.slice(0, 12).map((unlock) => (
+                  <WordUnlockBadge key={unlock.id} word={unlock.word} xpAwarded={unlock.xp_awarded} />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </AppShell>

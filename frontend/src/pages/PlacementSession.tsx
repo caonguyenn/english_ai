@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { SessionWebSocket } from '../services/websocket';
 import { useSessionStore } from '../store/sessionStore';
+import { useAuthStore } from '../store/authStore';
 import { useTranscript } from '../hooks/useTranscript';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useAudioPlayback } from '../hooks/useAudioPlayback';
 import { StatusIndicator } from '../components/StatusIndicator';
 import { MicButton } from '../components/MicButton';
-import type { Message } from '../types';
+import type { Message, StudentProfile } from '../types';
 
 interface SessionCreateResponse {
   id: string;
@@ -52,30 +53,31 @@ function PlacementStepper({ current }: { current: number }) {
 export default function PlacementSession() {
   const navigate = useNavigate();
   const sessionStore = useSessionStore();
+  const setProfile = useAuthStore((s) => s.setProfile);
   const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript();
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture();
-  const { enqueueBase64Audio, clearQueue } = useAudioPlayback();
+  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback();
   const transcriptRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<SessionWebSocket | null>(null);
   const [questionIndex, setQuestionIndex] = useState(1);
   const [result, setResult] = useState<PlacementResult | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [sessionId, setSessionId] = useState<string | null>(null);
   const [micActive, setMicActive] = useState(false);
+  const [connectionLost, setConnectionLost] = useState(false);
   // Half-duplex gate — suppress mic while AI is speaking
   const aiSpeakingRef = useRef(false);
 
   // Create placement session on mount then connect WebSocket
   useEffect(() => {
-    let createdId: string | null = null;
+    let cancelled = false;
 
     async function createSession() {
       try {
         const res = await api.post<SessionCreateResponse>('/sessions', {
           session_type: 'placement',
         });
-        createdId = res.data.id;
-        setSessionId(res.data.id);
+        if (cancelled) return;
+
         sessionStore.setSession(res.data.id, 'placement', null);
 
         const ws = new SessionWebSocket({
@@ -110,9 +112,14 @@ export default function PlacementSession() {
           },
           onConnectionStatus: (status) => {
             if (status === 'authenticated') sessionStore.setWsConnected(true);
+            else if (status === 'closed') setConnectionLost(true);
+          },
+          onInterrupted: () => {
+            clearQueue();
           },
           onError: (err) => console.error('[PlacementSession WS]', err),
         });
+        if (cancelled) return;
         ws.connect(res.data.id);
         wsRef.current = ws;
       } catch {
@@ -123,16 +130,12 @@ export default function PlacementSession() {
     void createSession();
 
     return () => {
+      cancelled = true;
       wsRef.current?.close();
       wsRef.current = null;
       stopCapture();
-      clearQueue();
-      if (createdId !== null) {
-        void api.patch(`/sessions/${createdId}`, {
-          ended_at: new Date().toISOString(),
-        }).catch(() => { /* best-effort */ });
-        sessionStore.endSession();
-      }
+      close();
+      sessionStore.endSession();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -153,15 +156,15 @@ export default function PlacementSession() {
   }, [messages]);
 
   function handleMicToggle() {
-    if (!sessionStore.wsConnected) return;
+    if (!sessionStore.wsConnected || connectionLost) return;
     if (micActive) {
       stopCapture();
       setMicActive(false);
     } else {
       void startCapture(
         (pcm) => {
-          // Half-duplex: drop frames while AI is speaking
-          if (!aiSpeakingRef.current) {
+          // Half-duplex: drop frames while AI is speaking or playback queue is draining
+          if (!aiSpeakingRef.current && !isPlaying()) {
             wsRef.current?.sendAudio(pcm);
           }
         },
@@ -175,13 +178,9 @@ export default function PlacementSession() {
     if (!result) return;
     setIsConfirming(true);
     try {
-      await api.post('/auth/confirm-placement', {
-        module_id: result.moduleId,
-        placement_band: result.band,
-      });
-      if (sessionId) {
-        await api.patch(`/sessions/${sessionId}`, { ended_at: new Date().toISOString() });
-      }
+      await api.post('/auth/confirm-placement', {});
+      const profileRes = await api.get<StudentProfile>('/auth/me');
+      setProfile(profileRes.data);
       navigate('/dashboard', { replace: true });
     } catch {
       setIsConfirming(false);
@@ -256,16 +255,31 @@ export default function PlacementSession() {
         justifyContent: 'center',
         gap: 32,
       }}>
-        <StatusIndicator
-          status={wsReady ? 'connected' : 'connecting'}
-          phase={isSpeaking ? 'listening' : 'idle'}
-        />
-        <MicButton
-          phase={micActive ? 'listening' : 'idle'}
-          isConnecting={!wsReady}
-          onClick={handleMicToggle}
-        />
-        <div style={{ width: 120 }} />
+        {connectionLost ? (
+          <div style={{
+            padding: '12px 24px',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-default)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--text-secondary)',
+            fontSize: 14,
+          }}>
+            Session ended — connection lost
+          </div>
+        ) : (
+          <>
+            <StatusIndicator
+              status={wsReady ? 'connected' : 'connecting'}
+              phase={isSpeaking ? 'listening' : 'idle'}
+            />
+            <MicButton
+              phase={micActive ? 'listening' : 'idle'}
+              isConnecting={!wsReady}
+              onClick={handleMicToggle}
+            />
+            <div style={{ width: 120 }} />
+          </>
+        )}
       </div>
 
       {/* Placement result overlay */}

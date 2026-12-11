@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { getMockTestResult } from '../../services/api'
 import AppShell from '../../components/layout/AppShell'
@@ -41,11 +41,15 @@ export default function MockTestResult() {
   const navigate = useNavigate()
   const barsRef = useRef<HTMLDivElement>(null)
 
-  const { data, isLoading } = useQuery<MockTestResultType>({
+  const queryClient = useQueryClient()
+  const { data, isLoading, isError } = useQuery<MockTestResultType>({
     queryKey: ['mock-result', sessionId],
     queryFn: () => getMockTestResult(sessionId!) as Promise<MockTestResultType>,
-    refetchInterval: (query) =>
-      (query.state.data as MockTestResultType | undefined)?.status === 'pending' ? 3000 : false,
+    refetchInterval: (query) => {
+      const data = query.state.data as MockTestResultType | undefined;
+      if (data?.status !== 'pending') return false;
+      return query.state.dataUpdateCount < 40 ? 3000 : false;
+    },
     enabled: !!sessionId,
   })
 
@@ -63,11 +67,78 @@ export default function MockTestResult() {
     return () => ctx.revert()
   }, [data?.status])
 
+  // Polling stops after 40 attempts (~2 min); show the "check later" state instead of spinning
+  const pollsExhausted =
+    data?.status === 'pending' &&
+    (queryClient.getQueryState(['mock-result', sessionId])?.dataUpdateCount ?? 0) >= 40
+
+  if (isError || data?.status === 'failed' || pollsExhausted) {
+    return (
+      <AppShell pageTitle="Mock Test Results">
+        <div style={{ maxWidth: 600, margin: '0 auto', padding: '40px 0', textAlign: 'center' }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>⚠️</div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: 8, color: 'var(--text-primary)' }}>
+            {data?.status === 'failed' ? "We couldn't analyse this test" : 'Analysis is taking longer than usual'}
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>
+            Check back from your History later.
+          </p>
+          <button
+            onClick={() => navigate('/dashboard')}
+            style={{
+              padding: '10px 24px',
+              background: '#6366f1',
+              color: '#fff',
+              borderRadius: 8,
+              border: 'none',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: 14,
+            }}
+          >
+            Back to Dashboard
+          </button>
+        </div>
+      </AppShell>
+    )
+  }
+
   if (isLoading || !data) {
     return (
       <AppShell pageTitle="Mock Test Results">
         <div style={{ maxWidth: 600, margin: '0 auto', padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
           Loading…
+        </div>
+      </AppShell>
+    )
+  }
+
+  if (data.status === 'unavailable') {
+    return (
+      <AppShell pageTitle="Mock Test Results">
+        <div style={{ maxWidth: 600, margin: '0 auto', padding: '40px 0', textAlign: 'center' }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>ℹ️</div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: 8, color: 'var(--text-primary)' }}>
+            No analysis available
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>
+            This session does not have enough data to generate results.
+          </p>
+          <button
+            onClick={() => navigate('/mock-test')}
+            style={{
+              padding: '10px 24px',
+              background: '#6366f1',
+              color: '#fff',
+              borderRadius: 8,
+              border: 'none',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: 14,
+            }}
+          >
+            Take Another Test
+          </button>
         </div>
       </AppShell>
     )

@@ -29,7 +29,7 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
   const sessionStore = useSessionStore()
   const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript()
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture()
-  const { enqueueBase64Audio, clearQueue } = useAudioPlayback()
+  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback()
   const transcriptRef = useRef<HTMLDivElement>(null)
   const wsRef = useRef<SessionWebSocket | null>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -37,13 +37,14 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
   const [sessionCreated, setSessionCreated] = useState(false)
   const [levelUpData, setLevelUpData] = useState<LevelUpData | null>(null)
   const [micActive, setMicActive] = useState(false)
+  const [connectionLost, setConnectionLost] = useState(false)
   // Half-duplex gate — suppress mic while AI is speaking
   const aiSpeakingRef = useRef(false)
 
   // Create session then connect WebSocket
   useEffect(() => {
     if (!classId || sessionCreated) return
-    let sessionId: string | null = null
+    let cancelled = false
 
     async function createSession() {
       try {
@@ -51,8 +52,9 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
           session_type: 'class',
           class_id: classId,
         })
-        sessionId = res.data.id
-        sessionIdRef.current = sessionId
+        if (cancelled) return
+
+        sessionIdRef.current = res.data.id
         sessionStore.setSession(res.data.id, 'class', classId)
         setSessionCreated(true)
 
@@ -88,10 +90,16 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
           onConnectionStatus: (status) => {
             if (status === 'authenticated') {
               sessionStore.setWsConnected(true)
+            } else if (status === 'closed') {
+              setConnectionLost(true)
             }
+          },
+          onInterrupted: () => {
+            clearQueue()
           },
           onError: (err) => console.error('[SpeakingStage WS]', err),
         })
+        if (cancelled) return
         ws.connect(res.data.id)
         wsRef.current = ws
       } catch {
@@ -102,16 +110,12 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
     void createSession()
 
     return () => {
+      cancelled = true
       wsRef.current?.close()
       wsRef.current = null
       stopCapture()
-      clearQueue()
-      if (sessionId !== null) {
-        void api.patch(`/sessions/${sessionId}`, {
-          ended_at: new Date().toISOString(),
-        }).catch(() => { /* best-effort */ })
-        sessionStore.endSession()
-      }
+      close()
+      sessionStore.endSession()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId])
@@ -124,15 +128,15 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
   }, [messages])
 
   function handleMicToggle() {
-    if (!sessionStore.wsConnected) return
+    if (!sessionStore.wsConnected || connectionLost) return
     if (micActive) {
       stopCapture()
       setMicActive(false)
     } else {
       void startCapture(
         (pcm) => {
-          // Half-duplex: drop frames while AI is speaking
-          if (!aiSpeakingRef.current) {
+          // Half-duplex: drop frames while AI is speaking or playback queue is draining
+          if (!aiSpeakingRef.current && !isPlaying()) {
             wsRef.current?.sendAudio(pcm)
           }
         },
@@ -211,15 +215,30 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
         justifyContent: 'center',
         gap: 32,
       }}>
-        <StatusIndicator
-          status={wsReady ? 'connected' : 'connecting'}
-          phase={isSpeaking ? 'listening' : 'idle'}
-        />
-        <MicButton
-          phase={micActive ? 'listening' : 'idle'}
-          isConnecting={!wsReady}
-          onClick={handleMicToggle}
-        />
+        {connectionLost ? (
+          <div style={{
+            padding: '12px 24px',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-default)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--text-secondary)',
+            fontSize: 14,
+          }}>
+            Session ended — connection lost
+          </div>
+        ) : (
+          <>
+            <StatusIndicator
+              status={wsReady ? 'connected' : 'connecting'}
+              phase={isSpeaking ? 'listening' : 'idle'}
+            />
+            <MicButton
+              phase={micActive ? 'listening' : 'idle'}
+              isConnecting={!wsReady}
+              onClick={handleMicToggle}
+            />
+          </>
+        )}
         <div style={{ width: 120, color: 'var(--text-muted)', fontSize: 12, fontFamily: 'var(--font-body)' }}>
           {!wsReady && 'Connecting…'}
           {wsReady && micActive && 'Listening…'}

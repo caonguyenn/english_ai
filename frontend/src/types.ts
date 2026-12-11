@@ -134,7 +134,7 @@ export interface BandEstimate {
 
 export interface AnalysisResult {
   session_id: string;
-  status: 'ready' | 'pending';
+  status: 'ready' | 'pending' | 'failed' | 'unavailable';
   grammar_mistakes: GrammarMistake[];
   vocab_usage: VocabItem[];
   fluency_metrics: FluencyMetrics;
@@ -144,7 +144,7 @@ export interface AnalysisResult {
 
 export interface LearningProfile {
   student_id: string;
-  status: 'ready' | 'pending';
+  status: 'ready' | 'pending' | 'failed' | 'unavailable';
   overall_band?: number;
   fluency_band?: number;
   grammar_band?: number;
@@ -245,7 +245,7 @@ export interface WordUnlock {
 // ── Mock Test (Phase 7) ───────────────────────────────────────────────────────
 export interface MockTestResult {
   session_id: string
-  status: 'ready' | 'pending'
+  status: 'ready' | 'pending' | 'failed' | 'unavailable'
   band_overall?: number | null
   fluency_coherence?: number | null
   lexical_resource?: number | null

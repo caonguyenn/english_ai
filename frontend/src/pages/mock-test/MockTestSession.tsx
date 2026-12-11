@@ -19,10 +19,11 @@ interface SessionCreateResponse {
   id: string
 }
 
-// Detect part transitions from transcript text (best-effort heuristics)
-function detectPart(text: string): 1 | 2 | 3 | null {
-  if (/I'm going to give you a topic/i.test(text)) return 2
-  if (/more abstract ideas/i.test(text) || /Two-Way Discussion/i.test(text)) return 3
+// Detect part transitions from the examiner's scripted lines (prompt_mock_test.py).
+// Bare "Part 2" is NOT matched — the intro mentions all three parts.
+function detectPart(text: string): 2 | 3 | null {
+  if (/going to give you a topic/i.test(text)) return 2
+  if (/more abstract ideas/i.test(text)) return 3
   return null
 }
 
@@ -33,7 +34,7 @@ export default function MockTestSession() {
   const sessionStore = useSessionStore()
   const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript()
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture()
-  const { enqueueBase64Audio, clearQueue } = useAudioPlayback()
+  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback()
   const transcriptRef = useRef<HTMLDivElement>(null)
   const wsRef = useRef<SessionWebSocket | null>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -42,6 +43,7 @@ export default function MockTestSession() {
   const [sessionCreated, setSessionCreated] = useState(false)
   const [showSummary, setShowSummary] = useState(false)
   const [micActive, setMicActive] = useState(false)
+  const [connectionLost, setConnectionLost] = useState(false)
   const [currentPart, setCurrentPart] = useState<1 | 2 | 3>(1)
   const [cueCard, setCueCard] = useState<CueCardEvent | null>(null)
   const [prepPhase, setPrepPhase] = useState<PrepPhase>(null)
@@ -49,17 +51,17 @@ export default function MockTestSession() {
   // Create mock_test session and connect WS
   useEffect(() => {
     if (sessionCreated) return
-    let sessionId: string | null = null
+    let cancelled = false
 
     async function start() {
       try {
         const res = await api.post<SessionCreateResponse>('/sessions', {
           session_type: 'mock_test',
-          // no class_id or topic_id
         })
-        sessionId = res.data.id
-        sessionIdRef.current = sessionId
-        sessionStore.setSession(sessionId, 'mock_test', null)
+        if (cancelled) return
+
+        sessionIdRef.current = res.data.id
+        sessionStore.setSession(res.data.id, 'mock_test', null)
         setSessionCreated(true)
 
         const ws = new SessionWebSocket({
@@ -76,20 +78,29 @@ export default function MockTestSession() {
           onContentStart: (role) => {
             startNewMessage(role === 'USER' ? 'USER' : 'ASSISTANT')
           },
-          onContentEnd: finalizeCurrentMessage,
+          onContentEnd: () => {
+            finalizeCurrentMessage() // part detection runs in the [messages] effect below
+          },
           onTextOutput: (text) => {
             appendToCurrentMessage(text)
-            // Detect part transitions from AI speech
-            const detected = detectPart(text)
-            if (detected) setCurrentPart(detected)
+          },
+          onCueCard: (data) => {
+            setCueCard(data)
+            setCurrentPart((p) => (p < 2 ? 2 : p))
+            setPrepPhase(null)
           },
           onLevelUp: () => { /* mock_test does not trigger level-up */ },
           onConnectionStatus: (status) => {
             if (status === 'authenticated') sessionStore.setWsConnected(true)
+            else if (status === 'closed') setConnectionLost(true)
+          },
+          onInterrupted: () => {
+            clearQueue()
           },
           onError: (err) => console.error('[MockTestSession WS]', err),
         })
-        ws.connect(sessionId)
+        if (cancelled) return
+        ws.connect(sessionIdRef.current!)
         wsRef.current = ws
       } catch (err) {
         console.error('[MockTestSession] session creation failed', err)
@@ -99,17 +110,28 @@ export default function MockTestSession() {
     void start()
 
     return () => {
+      cancelled = true
       wsRef.current?.close()
       wsRef.current = null
       stopCapture()
-      clearQueue()
-      if (sessionId) {
-        void api.patch(`/sessions/${sessionId}`, { ended_at: new Date().toISOString() }).catch(() => {})
-        sessionStore.endSession()
-      }
+      close()
+      sessionStore.endSession()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Part detection on finalized ASSISTANT messages — forward only. Lives here (not in the
+  // mount-only WS callbacks) so it sees current `messages`.
+  useEffect(() => {
+    const last = messages[messages.length - 1]
+    if (!last || last.role !== 'ASSISTANT' || last.isStreaming) return
+    const detected = detectPart(last.content)
+    if (detected) setCurrentPart((p) => (detected > p ? detected : p))
+  }, [messages])
+
+  // Mic chunk callback is registered once per capture start — read prep state via ref
+  const prepPhaseRef = useRef<PrepPhase>(null)
+  useEffect(() => { prepPhaseRef.current = prepPhase }, [prepPhase])
 
   // Auto-scroll transcript
   useEffect(() => {
@@ -119,14 +141,17 @@ export default function MockTestSession() {
   }, [messages])
 
   function handleMicToggle() {
-    if (!sessionStore.wsConnected) return
+    if (!sessionStore.wsConnected || connectionLost) return
     if (micActive) {
       stopCapture()
       setMicActive(false)
     } else {
       void startCapture(
         (pcm) => {
-          if (!aiSpeakingRef.current) wsRef.current?.sendAudio(pcm)
+          // Mute during prep phase, and check playback queue
+          if (prepPhaseRef.current !== 'prep' && !aiSpeakingRef.current && !isPlaying()) {
+            wsRef.current?.sendAudio(pcm)
+          }
         },
         () => {},
       )
@@ -229,19 +254,35 @@ export default function MockTestSession() {
         padding: '20px 40px',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 32,
       }}>
-        <StatusIndicator
-          status={wsReady ? 'connected' : 'connecting'}
-          phase={isSpeaking ? 'listening' : 'idle'}
-        />
-        <MicButton
-          phase={micActive ? 'listening' : 'idle'}
-          isConnecting={!wsReady}
-          onClick={handleMicToggle}
-        />
-        <div style={{ width: 120, color: 'var(--text-muted)', fontSize: 12 }}>
-          {!wsReady && 'Connecting…'}
-          {wsReady && micActive && 'Listening…'}
-        </div>
+        {connectionLost ? (
+          <div style={{
+            padding: '12px 24px',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-default)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--text-secondary)',
+            fontSize: 14,
+          }}>
+            Session ended — connection lost
+          </div>
+        ) : (
+          <>
+            <StatusIndicator
+              status={wsReady ? 'connected' : 'connecting'}
+              phase={isSpeaking ? 'listening' : 'idle'}
+            />
+            <MicButton
+              phase={micActive ? 'listening' : 'idle'}
+              isConnecting={!wsReady}
+              onClick={handleMicToggle}
+            />
+            <div style={{ width: 120, color: 'var(--text-muted)', fontSize: 12 }}>
+              {!wsReady && 'Connecting…'}
+              {wsReady && prepPhase === 'prep' && 'Preparing…'}
+              {wsReady && micActive && prepPhase !== 'prep' && 'Listening…'}
+            </div>
+          </>
+        )}
       </div>
 
       {showSummary && (

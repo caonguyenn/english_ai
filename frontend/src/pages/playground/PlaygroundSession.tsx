@@ -36,12 +36,13 @@ export default function PlaygroundSession() {
   const sessionStore = useSessionStore();
   const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript();
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture();
-  const { enqueueBase64Audio, clearQueue } = useAudioPlayback();
+  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback();
   const transcriptRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<SessionWebSocket | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [sessionCreated, setSessionCreated] = useState(false);
   const [micActive, setMicActive] = useState(false);
+  const [connectionLost, setConnectionLost] = useState(false);
   // Half-duplex gate — suppress mic while AI is speaking
   const aiSpeakingRef = useRef(false);
 
@@ -56,7 +57,7 @@ export default function PlaygroundSession() {
   // Create session then connect WebSocket once topic id is available
   useEffect(() => {
     if (!topic || sessionCreated) return;
-    let sessionId: string | null = null;
+    let cancelled = false;
 
     async function createSession() {
       if (!topic) return;
@@ -65,7 +66,8 @@ export default function PlaygroundSession() {
           session_type: 'playground',
           topic_id: topic.id,
         });
-        sessionId = res.data.id;
+        if (cancelled) return;
+
         sessionStore.setSession(res.data.id, 'playground', topic.id);
         setSessionCreated(true);
 
@@ -94,9 +96,14 @@ export default function PlaygroundSession() {
           onLevelUp: () => { /* playground sessions do not trigger level-up */ },
           onConnectionStatus: (status) => {
             if (status === 'authenticated') sessionStore.setWsConnected(true);
+            else if (status === 'closed') setConnectionLost(true);
+          },
+          onInterrupted: () => {
+            clearQueue();
           },
           onError: (err) => console.error('[PlaygroundSession WS]', err),
         });
+        if (cancelled) return;
         ws.connect(res.data.id);
         wsRef.current = ws;
       } catch {
@@ -107,16 +114,12 @@ export default function PlaygroundSession() {
     void createSession();
 
     return () => {
+      cancelled = true;
       wsRef.current?.close();
       wsRef.current = null;
       stopCapture();
-      clearQueue();
-      if (sessionId !== null) {
-        void api.patch(`/sessions/${sessionId}`, {
-          ended_at: new Date().toISOString(),
-        }).catch(() => { /* best-effort */ });
-        sessionStore.endSession();
-      }
+      close();
+      sessionStore.endSession();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic]);
@@ -129,15 +132,15 @@ export default function PlaygroundSession() {
   }, [messages]);
 
   function handleMicToggle() {
-    if (!sessionStore.wsConnected) return;
+    if (!sessionStore.wsConnected || connectionLost) return;
     if (micActive) {
       stopCapture();
       setMicActive(false);
     } else {
       void startCapture(
         (pcm) => {
-          // Half-duplex: drop frames while AI is speaking
-          if (!aiSpeakingRef.current) {
+          // Half-duplex: drop frames while AI is speaking or playback queue is draining
+          if (!aiSpeakingRef.current && !isPlaying()) {
             wsRef.current?.sendAudio(pcm);
           }
         },
@@ -213,15 +216,30 @@ export default function PlaygroundSession() {
         justifyContent: 'center',
         gap: 32,
       }}>
-        <StatusIndicator
-          status={wsReady ? 'connected' : 'connecting'}
-          phase={isSpeaking ? 'listening' : 'idle'}
-        />
-        <MicButton
-          phase={micActive ? 'listening' : 'idle'}
-          isConnecting={!wsReady}
-          onClick={handleMicToggle}
-        />
+        {connectionLost ? (
+          <div style={{
+            padding: '12px 24px',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-default)',
+            borderRadius: 'var(--radius-md)',
+            color: 'var(--text-secondary)',
+            fontSize: 14,
+          }}>
+            Session ended — connection lost
+          </div>
+        ) : (
+          <>
+            <StatusIndicator
+              status={wsReady ? 'connected' : 'connecting'}
+              phase={isSpeaking ? 'listening' : 'idle'}
+            />
+            <MicButton
+              phase={micActive ? 'listening' : 'idle'}
+              isConnecting={!wsReady}
+              onClick={handleMicToggle}
+            />
+          </>
+        )}
         <div style={{ width: 120, color: 'var(--text-muted)', fontSize: 12 }}>
           {!wsReady && 'Connecting…'}
           {wsReady && micActive && 'Listening…'}

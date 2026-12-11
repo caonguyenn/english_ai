@@ -5,7 +5,7 @@ import {
   CognitoUserAttribute,
 } from 'amazon-cognito-identity-js';
 import { useAuthStore } from '../store/authStore';
-import { api } from '../services/api';
+import { api, storeRefreshToken, logoutSession } from '../services/api';
 import type { StudentProfile } from '../types';
 
 const USER_POOL_ID = (import.meta.env.VITE_COGNITO_USER_POOL_ID as string | undefined) ?? '';
@@ -72,7 +72,12 @@ export function useAuth() {
         onSuccess: async (session) => {
           try {
             const accessToken = session.getAccessToken().getJwtToken();
+            const refreshToken = session.getRefreshToken().getToken();
             setAccessToken(accessToken);
+
+            // Store refresh token in HttpOnly cookie. Best-effort: on failure login still
+            // works, the user just won't survive a page reload.
+            await storeRefreshToken(refreshToken).catch(() => { /* non-fatal */ });
 
             // Register/upsert student row (idempotent — backend handles duplicates)
             await api.post('/auth/register');
@@ -89,7 +94,7 @@ export function useAuth() {
       });
     });
 
-  const signOut = (): void => {
+  const signOut = async (): Promise<void> => {
     const cognitoUser = userPool.getCurrentUser();
     if (cognitoUser) {
       cognitoUser.globalSignOut({
@@ -97,6 +102,8 @@ export function useAuth() {
         onFailure: () => { /* noop — logout regardless */ },
       });
     }
+    memoryStorage.clear();
+    await logoutSession().catch(() => { /* best-effort */ });
     logout();
   };
 

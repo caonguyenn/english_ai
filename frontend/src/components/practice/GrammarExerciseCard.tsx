@@ -18,6 +18,7 @@ interface Props {
 
 export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<GrammarAnswerResult | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -29,8 +30,9 @@ export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
   }, [exercise.id])
 
   const handleSelect = async (option: string) => {
-    if (result) return
+    if (result || submitting) return
     setSelected(option)
+    setSubmitting(true)
     try {
       const res = await onAnswer(option)
       setResult(res)
@@ -44,6 +46,9 @@ export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
       return () => ctx.revert()
     } catch (err) {
       console.error('Failed to submit answer', err)
+      setSelected(null)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -73,12 +78,13 @@ export function GrammarExerciseCard({ exercise, onAnswer, onNext }: Props) {
             <button
               key={key}
               onClick={() => void handleSelect(key)}
-              disabled={result !== null}
+              disabled={result !== null || submitting}
               style={{
                 padding: '10px 16px',
                 borderRadius: 8,
                 textAlign: 'left',
-                cursor: result !== null ? 'default' : 'pointer',
+                cursor: result !== null || submitting ? 'default' : 'pointer',
+                opacity: submitting && isSelected ? 0.6 : 1,
                 background:
                   isCorrect && result !== null
                     ? '#dcfce7'

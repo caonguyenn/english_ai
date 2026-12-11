@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useEffect } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './lib/query-client';
 import { useAuthStore, selectPlacementRequired } from './store/authStore';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/AdminRoute';
@@ -27,15 +28,6 @@ import StudentDetail from './pages/admin/StudentDetail';
 import StudentSessions from './pages/admin/StudentSessions';
 import StudentAuditLog from './pages/admin/StudentAuditLog';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
 function HomeRedirect() {
   const placementRequired = useAuthStore(selectPlacementRequired);
   return placementRequired
@@ -45,11 +37,28 @@ function HomeRedirect() {
 
 function App() {
   const initialize = useAuthStore((s) => s.initialize);
+  const isLoading = useAuthStore((s) => s.isLoading);
 
   useEffect(() => {
     void initialize();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (isLoading) {
+    return (
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        background: 'var(--bg-primary)',
+        color: 'var(--text-muted)',
+        fontSize: 14,
+      }}>
+        Loading...
+      </div>
+    );
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
