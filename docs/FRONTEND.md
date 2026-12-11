@@ -1,6 +1,6 @@
 # FRONTEND.md — EnglishAI Platform UI/UX Specification
 
-> Read this alongside `CLAUDE.md` before writing any frontend code.
+> Read this alongside `AGENTS.md` before writing any frontend code.
 > This document is the single source of truth for all visual, interaction, and component design decisions.
 
 ---
@@ -1026,4 +1026,4 @@ body {
 ---
 
 *FRONTEND.md version 1.0 — April 2026*
-*Always read alongside CLAUDE.md and the platform spec*
+*Always read alongside AGENTS.md and the platform spec*

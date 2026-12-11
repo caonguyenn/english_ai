@@ -146,7 +146,7 @@ INTERNAL_SECRET=change-me-in-production
 └── plans/          Implementation plans + agent reports
 ```
 
-See `CLAUDE.md` for full directory trees, database schema, API reference, and development conventions.
+See `AGENTS.md` for full directory trees, database schema, API reference, and development conventions.
 
 ## License
 
