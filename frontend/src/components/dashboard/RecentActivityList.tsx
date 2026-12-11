@@ -1,6 +1,7 @@
 import { BookOpen, Compass, FileText, MessageCircle } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { SessionResponse } from '../../types';
+import { Card } from '../ui/Card';
 
 const TYPES: Record<string, { label: string; icon: LucideIcon }> = {
   class: { label: 'Class session', icon: BookOpen },
@@ -23,7 +24,7 @@ export function RecentActivityList({ history, isLoading }: Props) {
   const rows = (history ?? []).slice(0, 5);
 
   return (
-    <section>
+    <Card as="section" style={{ padding: 24 }}>
       <div className="section-head"><h3 className="section-title">Recent activity</h3></div>
       {isLoading ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -48,13 +49,13 @@ export function RecentActivityList({ history, isLoading }: Props) {
                   </div>
                 </div>
                 {s.xp_awarded !== null && s.xp_awarded > 0 && (
-                  <span className="num" style={{ fontSize: 'var(--text-xs)', color: 'var(--accent-gold)' }}>+{s.xp_awarded} XP</span>
+                  <span className="badge badge-yellow num">+{s.xp_awarded} XP</span>
                 )}
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

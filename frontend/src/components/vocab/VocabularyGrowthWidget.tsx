@@ -33,7 +33,7 @@ export function VocabularyGrowthWidget({ totalWords, masteredWords }: Props) {
         <span className="meta">words in use</span>
       </div>
       <div className="progress" style={{ marginTop: 12 }}>
-        <div className="progress-fill" style={{ width: `${masteryPct}%`, background: 'var(--accent-teal)' }} />
+        <div className="progress-fill" style={{ width: `${masteryPct}%`, background: 'var(--skill-vocabulary)' }} />
       </div>
       <div className="meta" style={{ marginTop: 8, fontSize: 'var(--text-xs)' }}>
         {masteredWords} mastered · {masteryPct}%

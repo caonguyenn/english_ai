@@ -1,61 +1,61 @@
-import { StreakFlame } from '../gamification/StreakFlame';
+import { Check, Flame, Target } from 'lucide-react';
+import { Card } from '../ui/Card';
+import { Progress } from '../ui/Progress';
 import type { SessionResponse, Streak } from '../../types';
+import { dayKey, weekActivity } from '../../utils/week-activity';
 
 // Daily target shown to students; matches the original "earn 80 XP" goal copy.
 const DAILY_XP_GOAL = 80;
-const RING_R = 34;
-const RING_C = 2 * Math.PI * RING_R;
 
 interface Props {
   history: SessionResponse[] | undefined;
   streak: Streak | undefined;
 }
 
-function isToday(iso: string): boolean {
-  return new Date(iso).toDateString() === new Date().toDateString();
-}
-
-/** Today's XP progress against the daily goal, plus the streak. */
+/** Today's XP against the daily goal, the week at a glance, and the streak. */
 export function TodayGoal({ history, streak }: Props) {
-  const today = (history ?? []).filter((s) => isToday(s.started_at));
-  const xp = today.reduce((sum, s) => sum + (s.xp_awarded ?? 0), 0);
-  const pct = Math.min(xp / DAILY_XP_GOAL, 1);
-  const met = pct >= 1;
+  const all = history ?? [];
+  const todayKey = dayKey(new Date());
+  const xp = all.filter((s) => dayKey(new Date(s.started_at)) === todayKey).reduce((sum, s) => sum + (s.xp_awarded ?? 0), 0);
+  const met = xp >= DAILY_XP_GOAL;
+  const week = weekActivity(all);
 
   return (
-    <section>
-      <div className="eyebrow" style={{ marginBottom: 16 }}>Today's goal</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-        <svg width={80} height={80} viewBox="0 0 80 80" role="img" aria-label={`${xp} of ${DAILY_XP_GOAL} XP today`}>
-          <circle cx={40} cy={40} r={RING_R} fill="none" stroke="var(--border-default)" strokeWidth={5} />
-          <circle
-            cx={40} cy={40} r={RING_R} fill="none"
-            stroke="var(--accent-gold)" strokeWidth={5} strokeLinecap="round"
-            strokeDasharray={RING_C} strokeDashoffset={RING_C * (1 - pct)}
-            transform="rotate(-90 40 40)" style={{ transition: 'stroke-dashoffset 800ms var(--ease-out-expo)' }}
-          />
-          <text x={40} y={45} textAnchor="middle" fill="var(--text-primary)"
-            style={{ font: '500 15px var(--font-mono)' }}>{Math.round(pct * 100)}%</text>
-        </svg>
-        <div>
-          <div className="display-sm">
-            <span className="num">{xp}</span>
-            <span style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}> / {DAILY_XP_GOAL} XP</span>
-          </div>
-          <p className="meta" style={{ marginTop: 4 }}>
-            {met
-              ? 'Goal reached — anything more is a bonus.'
-              : today.length === 0
-                ? 'One class gets you most of the way.'
-                : `${today.length} session${today.length > 1 ? 's' : ''} today. Keep going.`}
-          </p>
-        </div>
+    <Card tone="yellow" as="section" style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Target size={18} color="var(--navy)" />
+        <span style={{ fontWeight: 600, fontSize: 'var(--text-base)' }}>Today's goal</span>
       </div>
+      <div className="display-md">
+        <span className="num" style={{ fontFamily: 'var(--font-display)' }}>{xp}</span> of {DAILY_XP_GOAL} XP
+      </div>
+      <Progress value={(xp / DAILY_XP_GOAL) * 100} label="Today's XP goal" />
+      <p className="meta">{met ? 'Goal reached — anything more is a bonus!' : 'One class gets you most of the way.'}</p>
+
+      <ol aria-label="Last 7 days" style={{ listStyle: 'none', display: 'flex', gap: 6, marginTop: 'auto' }}>
+        {week.map((d, i) => (
+          <li key={i} style={{ flex: 1, textAlign: 'center' }}>
+            <span
+              aria-label={d.done ? 'Practised' : 'No practice'}
+              style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'center', height: 28, borderRadius: 8,
+                background: d.done ? 'var(--mint)' : 'var(--bg-surface)',
+                border: d.isToday ? '2px solid var(--navy)' : '1px solid var(--border-default)',
+              }}
+            >
+              {d.done && <Check size={14} strokeWidth={3} color="var(--navy)" />}
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{d.label}</span>
+          </li>
+        ))}
+      </ol>
       {streak && (
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: 'var(--hairline)' }}>
-          <StreakFlame currentLen={streak.current_len} longestLen={streak.longest_len} />
+        <div className="meta" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)' }}>
+          <Flame size={16} color="var(--orange)" />
+          <span><strong className="num">{streak.current_len}</strong>-day streak</span>
+          {streak.longest_len > 0 && <span style={{ color: 'var(--text-secondary)' }}>· best {streak.longest_len}</span>}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

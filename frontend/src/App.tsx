@@ -15,6 +15,7 @@ import ModulePage from './pages/modules/ModulePage';
 import ClassRoom from './pages/modules/ClassRoom';
 import PlaygroundHome from './pages/playground/PlaygroundHome';
 import PlaygroundSession from './pages/playground/PlaygroundSession';
+import ConversationStart from './pages/playground/ConversationStart';
 import ProfilePage from './pages/profile/ProfilePage';
 import GrammarPractice from './pages/practice/GrammarPractice';
 // Mock Test pages (Phase 7)
@@ -85,6 +86,7 @@ function App() {
           <Route path="/class/:id" element={<ProtectedRoute><ClassRoom /></ProtectedRoute>} />
           <Route path="/playground" element={<ProtectedRoute><PlaygroundHome /></ProtectedRoute>} />
           <Route path="/playground/:topic" element={<ProtectedRoute><PlaygroundSession /></ProtectedRoute>} />
+          <Route path="/conversation" element={<ProtectedRoute><ConversationStart /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
           <Route path="/practice/grammar" element={<ProtectedRoute><GrammarPractice /></ProtectedRoute>} />
 

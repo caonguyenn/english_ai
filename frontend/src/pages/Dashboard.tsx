@@ -11,6 +11,8 @@ import { TodayGoal } from '../components/dashboard/TodayGoal';
 import { SkillProgressList } from '../components/dashboard/SkillProgressList';
 import { RecentActivityList } from '../components/dashboard/RecentActivityList';
 import { VocabularyGrowthWidget } from '../components/vocab/VocabularyGrowthWidget';
+import { Mascot } from '../components/mascot/Mascot';
+import { Card } from '../components/ui/Card';
 import type {
   ModuleWithProgress, SessionResponse, Streak, Achievement, VocabularyWord, LearningProfile,
 } from '../types';
@@ -85,51 +87,45 @@ export default function Dashboard() {
     return () => ctx.revert();
   }, []);
 
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const name = profile?.name ?? profile?.email?.split('@')[0] ?? 'there';
 
   return (
     <AppShell pageTitle="Dashboard">
-      <div ref={containerRef}>
-        <header data-animate style={{ marginBottom: 32 }}>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>{today}</div>
-          <h1 className="display-lg">
-            {greeting()}, {profile?.name ?? profile?.email?.split('@')[0] ?? 'there'}
-          </h1>
+      <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <header data-animate style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+          <div>
+            <div className="eyebrow" style={{ marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 12 }}>{today}</div>
+            <h1 className="display-lg" style={{ marginBottom: 6 }}>{greeting()},<br />{name}</h1>
+            <p className="lead">Keep your English sharp. Let's make progress today.</p>
+          </div>
+          <Mascot expression="excited" size={150} className="hide-mobile" label="Your coach says hi" />
         </header>
 
-        <div className="layout-main-aside">
-          <div>
-            <div data-animate className="section">
-              <ContinueLearningHero module={currentModule} isLoading={modLoading} />
-            </div>
+        <div data-animate className="grid-2-1">
+          <ContinueLearningHero module={currentModule} totalModules={modulesData?.length ?? 0} isLoading={modLoading} />
+          <TodayGoal history={history} streak={streak} />
+        </div>
 
-            {profile && (
-              <div data-animate className="section">
-                <RecommendedPractice studentId={profile.id} focusAreas={focusAreas} />
-              </div>
-            )}
+        <div data-animate className="split-2">
+          <SkillProgressList profile={learning} />
+          {profile && <RecommendedPractice studentId={profile.id} focusAreas={focusAreas} />}
+        </div>
 
-            <div data-animate className="section split-2">
-              <SkillProgressList profile={learning} />
-              <RecentActivityList history={history} isLoading={histLoading} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 40 }}>
-            <div data-animate><TodayGoal history={history} streak={streak} /></div>
-            <div data-animate>
-              <VocabularyGrowthWidget
-                totalWords={vocab?.length ?? 0}
-                masteredWords={vocab?.filter((v) => v.mastery_score >= 80).length ?? 0}
-              />
-            </div>
+        <div data-animate className="grid-2-1">
+          <RecentActivityList history={history} isLoading={histLoading} />
+          <Card as="section" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <VocabularyGrowthWidget
+              totalWords={vocab?.length ?? 0}
+              masteredWords={vocab?.filter((v) => v.mastery_score >= 80).length ?? 0}
+            />
             {achievements && achievements.length > 0 && (
-              <div data-animate>
-                <div className="eyebrow" style={{ marginBottom: 12 }}>Achievements</div>
+              <div>
+                <div className="eyebrow" style={{ marginBottom: 10 }}>Achievements</div>
                 <AchievementsGrid achievements={achievements} />
               </div>
             )}
-          </div>
+          </Card>
         </div>
       </div>
     </AppShell>

@@ -4,6 +4,9 @@ import { ArrowRight, FileText, MessageCircle, PenLine } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { getGrammarWeaknesses } from '../../services/api'
 import type { GrammarWeakness } from '../../types'
+import { Card } from '../ui/Card'
+import { Button } from '../ui/Button'
+import { Mascot } from '../mascot/Mascot'
 
 interface Props {
   studentId: string
@@ -17,12 +20,11 @@ interface Rec {
   title: string
   detail: string
   to: string
-  primary?: boolean
 }
 
 const pretty = (s: string) => s.replace(/_/g, ' ')
 
-/** "AI coach" recommendations: grammar focus, a speaking focus, and exam practice. */
+/** AI coach card: top recommendation as the coach's message, the rest as quick links. */
 export function RecommendedPractice({ studentId, focusAreas = [] }: Props) {
   const navigate = useNavigate()
   const { data: weaknesses } = useQuery<GrammarWeakness[]>({
@@ -36,7 +38,7 @@ export function RecommendedPractice({ studentId, focusAreas = [] }: Props) {
   const recs: Rec[] = []
   if (top) {
     recs.push({
-      key: 'grammar', icon: PenLine, primary: true, to: '/practice/grammar',
+      key: 'grammar', icon: PenLine, to: '/practice/grammar',
       title: `Practise ${pretty(top.category)}`,
       detail: `A recurring slip — seen in ${top.times_seen} session${top.times_seen !== 1 ? 's' : ''}. Five quick exercises.`,
     })
@@ -58,28 +60,31 @@ export function RecommendedPractice({ studentId, focusAreas = [] }: Props) {
     detail: 'Full three-part IELTS speaking simulation with examiner-style feedback.',
   })
 
+  const [first, ...rest] = recs
+
   return (
-    <section>
-      <div className="section-head">
-        <h3 className="section-title">From your coach</h3>
-        {!top && <span className="meta">Grammar picks unlock after a few sessions</span>}
+    <Card tone="purple" as="section" style={{ padding: 24, height: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <Mascot expression="thinking" size={84} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="eyebrow eyebrow-accent" style={{ marginBottom: 4 }}>Your AI coach</div>
+          <h3 className="display-sm" style={{ fontSize: '1.25rem', marginBottom: 6 }}>{first.title}</h3>
+          <p className="meta">{first.detail}</p>
+        </div>
       </div>
-      <ul className="row-list">
-        {recs.map(({ key, icon: Icon, title, detail, to, primary }) => (
+      <div><Button onClick={() => navigate(first.to)}>Practice now <ArrowRight size={16} /></Button></div>
+      <ul className="row-list" style={{ marginTop: 'auto' }}>
+        {rest.map(({ key, icon: Icon, title, to }) => (
           <li key={key}>
-            <button className="row" onClick={() => navigate(to)}>
-              <span className={`icon-tile${primary ? ' icon-tile-gold' : ''}`}><Icon size={18} strokeWidth={1.5} /></span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 'var(--text-base)', fontWeight: 500, color: 'var(--text-primary)' }}>
-                  {title}
-                </span>
-                <span className="meta" style={{ display: 'block', marginTop: 2 }}>{detail}</span>
-              </span>
-              <ArrowRight size={16} strokeWidth={1.5} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+            <button className="row" style={{ padding: '10px 4px' }} onClick={() => navigate(to)}>
+              <span className="icon-tile" style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--bg-surface)' }}><Icon size={16} /></span>
+              <span style={{ flex: 1, fontSize: 'var(--text-sm)', fontWeight: 500 }}>{title}</span>
+              <ArrowRight size={14} style={{ color: 'var(--text-muted)' }} />
             </button>
           </li>
         ))}
       </ul>
-    </section>
+      {!top && <p className="meta" style={{ fontSize: 'var(--text-xs)' }}>Grammar picks unlock after a few sessions.</p>}
+    </Card>
   )
 }

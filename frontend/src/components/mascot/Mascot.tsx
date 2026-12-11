@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 
-export type MascotExpression = 'happy' | 'thinking' | 'listening' | 'speaking' | 'celebrating' | 'encouraging';
+export type MascotExpression =
+  | 'happy' | 'thinking' | 'listening' | 'speaking' | 'excited' | 'celebrating' | 'learning' | 'encouraging';
 
 interface Props {
   expression?: MascotExpression;
@@ -36,6 +37,7 @@ function Eyes({ expression }: { expression: MascotExpression }) {
   if (expression === 'celebrating') return <>{closed(66)}{closed(94)}</>;
   if (expression === 'encouraging') return <>{open(66)}{closed(94)}</>;
   if (expression === 'thinking') return <>{open(66, 2, -3)}{open(94, 2, -3)}</>;
+  if (expression === 'learning') return <>{open(66, 0, 3)}{open(94, 0, 3)}</>;
   return <>{open(66)}{open(94)}</>;
 }
 
@@ -48,6 +50,7 @@ function Mouth({ expression }: { expression: MascotExpression }) {
           <ellipse cx={80} cy={109} rx={3.8} ry={2.2} fill={PINK} />
         </g>
       );
+    case 'excited':
     case 'celebrating':
       return (
         <g>
@@ -65,10 +68,13 @@ function Mouth({ expression }: { expression: MascotExpression }) {
 function Extras({ expression }: { expression: MascotExpression }) {
   if (expression === 'thinking') {
     return (
-      <g data-part="fx" fill={PURPLE} opacity={0.55}>
-        <circle cx={140} cy={56} r={3.5} /><circle cx={148} cy={43} r={4.5} /><circle cx={153} cy={27} r={6} />
+      <g data-part="fx">
+        <text x={138} y={44} fontFamily="Fraunces, Georgia, serif" fontWeight={700} fontSize={34} fill={PURPLE}>?</text>
       </g>
     );
+  }
+  if (expression === 'excited') {
+    return <g data-part="fx" fill={YELLOW}><path d={sparkle(30, 44, 7)} /><path d={sparkle(140, 36, 6)} /></g>;
   }
   if (expression === 'celebrating') {
     return (
@@ -103,7 +109,10 @@ export function Mascot({ expression = 'happy', size = 96, label, animate = true,
       if (expression === 'listening') {
         gsap.fromTo(q('[data-part="waves"] path'), { opacity: 0.15 }, { opacity: 0.9, duration: 0.7, stagger: 0.2, repeat: -1, yoyo: true });
       }
-      if (expression === 'celebrating' || expression === 'encouraging') {
+      if (expression === 'excited') {
+        gsap.fromTo(q('[data-part="wave"]'), { rotate: -8 }, { rotate: 10, duration: 0.35, repeat: -1, yoyo: true, ease: 'sine.inOut' });
+      }
+      if (expression === 'celebrating' || expression === 'encouraging' || expression === 'excited') {
         gsap.fromTo(q('[data-part="fx"] path'), { scale: 0.7, transformOrigin: 'center' }, { scale: 1.1, duration: 0.6, stagger: 0.15, repeat: -1, yoyo: true, ease: 'sine.inOut' });
       }
     }, ref);
@@ -147,6 +156,19 @@ export function Mascot({ expression = 'happy', size = 96, label, animate = true,
         <path d="M75.5 93.5 Q80 91 84.5 93.5 Q82.5 98.5 80 98.5 Q77.5 98.5 75.5 93.5 Z" fill={NAVY} />
         <Eyes expression={expression} />
         <Mouth expression={expression} />
+        {expression === 'excited' && (
+          <g data-part="wave" style={{ transformOrigin: '110px 128px', transformBox: 'view-box' }}>
+            <path d="M106 124 C120 116 132 104 138 88" stroke={PURPLE} strokeWidth={12} strokeLinecap="round" fill="none" />
+            <circle cx={139} cy={84} r={9.5} fill={PURPLE_DARK} />
+          </g>
+        )}
+        {expression === 'learning' && (
+          <g>
+            <path d="M52 124 L80 130 L80 152 L52 146 Z" fill={YELLOW} stroke={NAVY} strokeWidth={2.5} strokeLinejoin="round" />
+            <path d="M108 124 L80 130 L80 152 L108 146 Z" fill="#FFE79A" stroke={NAVY} strokeWidth={2.5} strokeLinejoin="round" />
+            <ellipse cx={56} cy={140} rx={7} ry={6} fill={PURPLE_DARK} /><ellipse cx={104} cy={140} rx={7} ry={6} fill={PURPLE_DARK} />
+          </g>
+        )}
         {listening && (
           <>
             {/* headphones */}

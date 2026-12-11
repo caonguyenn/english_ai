@@ -8,9 +8,13 @@ import TopBar from './TopBar';
 interface AppShellProps {
   children: React.ReactNode;
   pageTitle?: string;
+  /** 'dark' = AI-conversation surface (see docs/DESIGN.md). */
+  theme?: 'light' | 'dark';
+  /** Full-height content without TopBar/padding (conversation screens). */
+  fullBleed?: boolean;
 }
 
-export default function AppShell({ children, pageTitle = '' }: AppShellProps) {
+export default function AppShell({ children, pageTitle = '', theme = 'light', fullBleed = false }: AppShellProps) {
   const profile = useAuthStore((s) => s.profile);
 
   const { data: modulesData } = useQuery<ModuleWithProgress[]>({
@@ -36,23 +40,16 @@ export default function AppShell({ children, pageTitle = '' }: AppShellProps) {
       />
 
       {/* Main content */}
-      <div style={{
-        marginLeft: 240,
-        minHeight: '100vh',
-        background: 'var(--bg-base)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}>
-        <TopBar pageTitle={pageTitle} />
+      <div
+        {...(theme === 'dark' ? { 'data-theme': 'dark' } : {})}
+        style={{ marginLeft: 240, minHeight: '100vh', background: 'var(--bg-base)', display: 'flex', flexDirection: 'column' }}
+      >
+        {!fullBleed && <TopBar pageTitle={pageTitle} />}
 
-        <main style={{
-          flex: 1,
-          padding: 32,
-          maxWidth: 1200,
-          width: '100%',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-        }}>
+        <main className={fullBleed ? 'full-bleed' : undefined} style={fullBleed
+          ? { height: '100vh', display: 'flex', flexDirection: 'column', minWidth: 0 }
+          : { flex: 1, padding: 32, maxWidth: 1200, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}
+        >
           {children}
         </main>
       </div>
@@ -63,7 +60,8 @@ export default function AppShell({ children, pageTitle = '' }: AppShellProps) {
           aside.app-sidebar { border: none !important; padding: 0 !important; width: 0 !important; }
           aside.app-sidebar > *:not(.mobile-tabbar) { display: none !important; }
           div[style*="margin-left: 240px"] { margin-left: 0 !important; }
-          main { padding: 16px !important; padding-bottom: 80px !important; }
+          main:not(.full-bleed) { padding: 16px !important; padding-bottom: 80px !important; }
+          main.full-bleed { height: calc(100vh - 64px) !important; }
         }
       `}</style>
     </>

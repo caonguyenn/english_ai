@@ -158,3 +158,10 @@ button.row:disabled:hover { background: none; }
   }
   .mobile-tabbar a.active { color: var(--yellow); }
 }
+
+/* ─── Page grids (dashboard rows) ────────────────────────────────────────── */
+.grid-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-6); }
+@media (max-width: 1000px) { .grid-2-1 { grid-template-columns: minmax(0, 1fr); } }
+.card-brand .progress { background: rgba(255, 255, 255, 0.22); }
+.grow { flex: 1; }
+@media (max-width: 640px) { .hide-mobile { display: none !important; } }
