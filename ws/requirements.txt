@@ -3,5 +3,14 @@ uvicorn[standard]>=0.30
 python-jose[cryptography]>=3.3
 httpx>=0.27
 pydantic-settings>=2.3
-aws-sdk-bedrock-runtime>=0.6.0
-smithy-aws-core>=0.1.0
+# Pinned: the experimental Smithy SDK breaks its API between minors (0.14 has no
+# invoke_model_with_bidirectional_stream). These are the versions bedrock_stream.py
+# is written and tested against — upgrade deliberately, not via >=.
+aws-sdk-bedrock-runtime==0.2.0
+smithy-aws-core==0.2.0
+smithy-aws-event-stream==0.2.0
+smithy-core==0.2.0
+smithy-http==0.3.0
+smithy-json==0.2.0
+aws-sdk-signers==0.1.0
+awscrt==0.28.4
