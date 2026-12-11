@@ -1,5 +1,7 @@
 # FRONTEND.md — EnglishAI Platform UI/UX Specification
 
+> **Visual design superseded by [DESIGN.md](DESIGN.md)** (2026-12-11: light playful theme, purple accent, mascot). Architecture notes below still apply.
+
 > Read this alongside `AGENTS.md` before writing any frontend code.
 > This document is the single source of truth for all visual, interaction, and component design decisions.
 
