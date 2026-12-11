@@ -5,7 +5,7 @@
  * After onopen, sends {"type":"auth","token":"...","session_id":"<uuid>"} before any audio.
  */
 import { useAuthStore } from '../store/authStore';
-import type { CueCardEvent } from '../types';
+import type { CueCardEvent, NovaContentMeta } from '../types';
 
 const WS_BASE_URL =
   (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8080';
@@ -26,10 +26,11 @@ export interface ClassCompleteData {
 export interface SessionWebSocketConfig {
   sessionType: 'class' | 'playground' | 'placement' | 'mock_test';
   refId: string | null;
-  onAudioOutput: (audioBytes: ArrayBuffer) => void;
-  onTextOutput: (text: string, role: string) => void;
-  onContentStart: (role: string) => void;
-  onContentEnd: () => void;
+  // Content events carry Nova block context; SPECULATIVE/FINAL handling lives in TranscriptSyncManager.
+  onAudioOutput: (audioBytes: ArrayBuffer, meta: NovaContentMeta) => void;
+  onTextOutput: (text: string, meta: NovaContentMeta) => void;
+  onContentStart: (meta: NovaContentMeta) => void;
+  onContentEnd: (meta: NovaContentMeta) => void;
   onLevelUp: (data: LevelUpData) => void;
   onClassComplete?: (data: ClassCompleteData) => void;
   onCueCard?: (data: CueCardEvent) => void;
@@ -44,11 +45,8 @@ export interface SessionWebSocketConfig {
 export class SessionWebSocket {
   private ws: WebSocket | null = null;
   private readonly config: SessionWebSocketConfig;
-  // NovaSonic sends text twice per ASSISTANT turn: SPECULATIVE then FINAL.
-  // Track contentStart metadata so we only forward the speculative pass to the UI.
-  private currentRole: string = '';
-  private currentContentType: string = '';
-  private isSpeculative: boolean = false;
+  // Context of the currently open Nova content block (blocks never overlap).
+  private currentMeta: NovaContentMeta = { role: '', type: '' };
   // Half-duplex safety net: release gate if no audioOutput arrives within this window.
   private aiSpeakingTimer: ReturnType<typeof setTimeout> | null = null;
   private _aiSpeaking: boolean = false;
@@ -155,7 +153,7 @@ export class SessionWebSocket {
   private handleMessage(event: MessageEvent): void {
     // Binary frame — raw PCM audio from Bedrock (if server sends binary)
     if (event.data instanceof ArrayBuffer) {
-      this.config.onAudioOutput(event.data);
+      this.config.onAudioOutput(event.data, this.currentMeta);
       return;
     }
 
@@ -173,39 +171,41 @@ export class SessionWebSocket {
       const cs = evt['connectionStatus'] as { status: string };
       this.config.onConnectionStatus(cs.status);
     } else if (evt['contentStart']) {
-      const cs = evt['contentStart'] as { role?: string; type?: string; additionalModelFields?: string };
-      this.currentRole = cs.role ?? '';
-      this.currentContentType = cs.type ?? '';
-      // Detect SPECULATIVE generation stage — only that pass contains the display text
+      const cs = evt['contentStart'] as {
+        role?: string; type?: string; contentId?: string; completionId?: string; additionalModelFields?: string;
+      };
+      let stage: string | undefined;
       try {
         const extra = cs.additionalModelFields ? JSON.parse(cs.additionalModelFields) as Record<string, unknown> : {};
-        this.isSpeculative = extra['generationStage'] === 'SPECULATIVE';
+        stage = typeof extra['generationStage'] === 'string' ? extra['generationStage'] : undefined;
       } catch {
-        this.isSpeculative = false;
+        stage = undefined;
       }
-      // Open a new transcript bubble for TEXT content on the SPECULATIVE pass (ASSISTANT) or USER turn
-      if (this.currentContentType === 'TEXT' && (this.currentRole === 'USER' || this.isSpeculative)) {
-        this.config.onContentStart(this.currentRole);
-      }
+      this.currentMeta = {
+        role: cs.role ?? '', type: cs.type ?? '', contentId: cs.contentId, completionId: cs.completionId, stage,
+      };
+      this.config.onContentStart(this.currentMeta);
     } else if (evt['contentEnd']) {
-      this.config.onContentEnd();
+      const ce = evt['contentEnd'] as { stopReason?: string };
+      this.config.onContentEnd({ ...this.currentMeta, stopReason: ce.stopReason });
       // Release gate on contentEnd only when that content block's type was AUDIO
-      if (this.currentRole === 'ASSISTANT' && this.currentContentType === 'AUDIO') {
+      if (this.currentMeta.role === 'ASSISTANT' && this.currentMeta.type === 'AUDIO') {
         this.setAiSpeaking(false);
       }
-      this.currentRole = '';
-      this.currentContentType = '';
+      this.currentMeta = { role: '', type: '' };
     } else if (evt['audioOutput']) {
       // AI audio arrived — re-arm half-duplex gate (timer resets on every chunk)
       this.setAiSpeaking(true);
-      const ao = evt['audioOutput'] as { content: string };
+      const ao = evt['audioOutput'] as { content: string; contentId?: string };
       try {
         const binary = atob(ao.content);
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) {
           bytes[i] = binary.charCodeAt(i);
         }
-        this.config.onAudioOutput(bytes.buffer as ArrayBuffer);
+        this.config.onAudioOutput(bytes.buffer as ArrayBuffer, {
+          ...this.currentMeta, contentId: ao.contentId ?? this.currentMeta.contentId,
+        });
       } catch {
         // ignore malformed audio frames
       }
@@ -219,10 +219,7 @@ export class SessionWebSocket {
         this.config.onInterrupted?.();
         return;
       }
-      // ASSISTANT text: only forward the SPECULATIVE pass; ignore FINAL (raw transcript duplicate)
-      // USER text: always forward
-      if (this.currentRole === 'ASSISTANT' && !this.isSpeculative) return;
-      this.config.onTextOutput(to.content, to.role ?? this.currentRole);
+      this.config.onTextOutput(to.content, { ...this.currentMeta, role: to.role ?? this.currentMeta.role });
     } else if (evt['levelUp']) {
       const lu = evt['levelUp'] as LevelUpData;
       this.config.onLevelUp(lu);

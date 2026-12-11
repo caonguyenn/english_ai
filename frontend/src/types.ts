@@ -276,3 +276,16 @@ export interface LessonStages {
   vocab: VocabStageWord[]
   grammar_focus?: GrammarFocus
 }
+
+// ── Transcript/audio sync ─────────────────────────────────────────────────────
+/** Nova Sonic content-block context forwarded with every WS content event. */
+export interface NovaContentMeta {
+  role: string
+  type: string
+  contentId?: string
+  completionId?: string
+  /** 'SPECULATIVE' | 'FINAL' (from contentStart.additionalModelFields) */
+  stage?: string
+  /** contentEnd only: 'PARTIAL_TURN' | 'END_TURN' | 'INTERRUPTED' */
+  stopReason?: string
+}

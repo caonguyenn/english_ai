@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Fixed — assistant transcript ran ahead of audio (2026-12-11)
+- **Medium (UX):** Nova emits each segment's SPECULATIVE text *before* its audio; the frontend rendered it immediately while the audio was still queued. New `TranscriptSyncManager` (`frontend/src/services/transcriptSync.ts`) buffers speculative text and reveals it sentence-by-sentence against the AudioContext playback clock (approximate, sentence-level — Nova gives no word timestamps). FINAL text is committed when the segment's audio finishes. Barge-in (marker or `stopReason: INTERRUPTED`) flushes audio, keeps only the spoken part, and drops stale audio/text by `contentId`/response; connection loss finalizes all bubbles.
+- `useAudioPlayback` logic moved into `AudioPlaybackManager` (same single-context scheduling; `enqueue` now returns `{start,end}`). `SessionWebSocket` content callbacks now carry `NovaContentMeta`. Frontend unit tests added: `npm test` (Node built-in runner, no new deps). Backend/ws unchanged — it already relays events verbatim and keeps FINAL-only transcripts.
+
 ### Removed (2026-12-11)
 - **Security:** Dev login (`POST /auth/dev-login`, "Dev Login (skip Cognito)" button) and the unsigned-token / JWKS-failure bypass in backend `verify_token` and ws `_decode_token`. Real Cognito is now required in all environments; ws always checks `client_id`.
 

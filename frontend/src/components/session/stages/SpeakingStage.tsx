@@ -4,6 +4,7 @@ import { useSessionStore } from '../../../store/sessionStore'
 import { useTranscript } from '../../../hooks/useTranscript'
 import { useAudioCapture } from '../../../hooks/useAudioCapture'
 import { useAudioPlayback } from '../../../hooks/useAudioPlayback'
+import { useTranscriptSync } from '../../../hooks/useTranscriptSync'
 import { StatusIndicator } from '../../StatusIndicator'
 import { MicButton } from '../../MicButton'
 import SessionBar from '../SessionBar'
@@ -27,9 +28,10 @@ interface Props {
 
 export function SpeakingStage({ classId, className, classDescription, onComplete }: Props) {
   const sessionStore = useSessionStore()
-  const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript()
+  const { messages, upsertMessage } = useTranscript()
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture()
-  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback()
+  const { manager: playback, isPlaying, close } = useAudioPlayback()
+  const sync = useTranscriptSync(playback, upsertMessage)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const wsRef = useRef<SessionWebSocket | null>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -61,24 +63,9 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
         const ws = new SessionWebSocket({
           sessionType: 'class',
           refId: classId,
-          onAudioOutput: (audio) => {
-            const int16 = new Int16Array(audio)
-            const bytes = new Uint8Array(int16.buffer)
-            let bin = ''
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
-            enqueueBase64Audio(btoa(bin))
-          },
+          ...sync.handlers,
           onAiSpeakingChange: (speaking) => {
             aiSpeakingRef.current = speaking
-          },
-          onContentStart: (role) => {
-            startNewMessage(role === 'USER' ? 'USER' : 'ASSISTANT')
-          },
-          onContentEnd: () => {
-            finalizeCurrentMessage()
-          },
-          onTextOutput: (text) => {
-            appendToCurrentMessage(text)
           },
           onLevelUp: (data) => {
             if (data.to_module_id) setLevelUpData(data)
@@ -91,11 +78,9 @@ export function SpeakingStage({ classId, className, classDescription, onComplete
             if (status === 'authenticated') {
               sessionStore.setWsConnected(true)
             } else if (status === 'closed') {
+              sync.reset()
               setConnectionLost(true)
             }
-          },
-          onInterrupted: () => {
-            clearQueue()
           },
           onError: (err) => console.error('[SpeakingStage WS]', err),
         })

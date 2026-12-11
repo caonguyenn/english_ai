@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import { useTranscript } from '../hooks/useTranscript';
 import { useAudioCapture } from '../hooks/useAudioCapture';
 import { useAudioPlayback } from '../hooks/useAudioPlayback';
+import { useTranscriptSync } from '../hooks/useTranscriptSync';
 import { StatusIndicator } from '../components/StatusIndicator';
 import { MicButton } from '../components/MicButton';
 import type { Message, StudentProfile } from '../types';
@@ -54,9 +55,10 @@ export default function PlacementSession() {
   const navigate = useNavigate();
   const sessionStore = useSessionStore();
   const setProfile = useAuthStore((s) => s.setProfile);
-  const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript();
+  const { messages, upsertMessage } = useTranscript();
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture();
-  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback();
+  const { manager: playback, isPlaying, close } = useAudioPlayback();
+  const sync = useTranscriptSync(playback, upsertMessage);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<SessionWebSocket | null>(null);
   const [questionIndex, setQuestionIndex] = useState(1);
@@ -83,24 +85,9 @@ export default function PlacementSession() {
         const ws = new SessionWebSocket({
           sessionType: 'placement',
           refId: null,
-          onAudioOutput: (audio) => {
-            const int16 = new Int16Array(audio);
-            const bytes = new Uint8Array(int16.buffer);
-            let bin = '';
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-            enqueueBase64Audio(btoa(bin));
-          },
+          ...sync.handlers,
           onAiSpeakingChange: (speaking) => {
             aiSpeakingRef.current = speaking;
-          },
-          onContentStart: (role) => {
-            startNewMessage(role === 'USER' ? 'USER' : 'ASSISTANT');
-          },
-          onContentEnd: () => {
-            finalizeCurrentMessage();
-          },
-          onTextOutput: (text) => {
-            appendToCurrentMessage(text);
           },
           onLevelUp: (data) => {
             if (!data.to_module_id) return;
@@ -112,10 +99,7 @@ export default function PlacementSession() {
           },
           onConnectionStatus: (status) => {
             if (status === 'authenticated') sessionStore.setWsConnected(true);
-            else if (status === 'closed') setConnectionLost(true);
-          },
-          onInterrupted: () => {
-            clearQueue();
+            else if (status === 'closed') { sync.reset(); setConnectionLost(true); }
           },
           onError: (err) => console.error('[PlacementSession WS]', err),
         });

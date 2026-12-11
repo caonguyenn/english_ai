@@ -7,6 +7,7 @@ import { useSessionStore } from '../../store/sessionStore';
 import { useTranscript } from '../../hooks/useTranscript';
 import { useAudioCapture } from '../../hooks/useAudioCapture';
 import { useAudioPlayback } from '../../hooks/useAudioPlayback';
+import { useTranscriptSync } from '../../hooks/useTranscriptSync';
 import { StatusIndicator } from '../../components/StatusIndicator';
 import { MicButton } from '../../components/MicButton';
 import SessionBar from '../../components/session/SessionBar';
@@ -34,9 +35,10 @@ export default function PlaygroundSession() {
   const { topic: slug } = useParams<{ topic: string }>();
   const navigate = useNavigate();
   const sessionStore = useSessionStore();
-  const { messages, startNewMessage, appendToCurrentMessage, finalizeCurrentMessage } = useTranscript();
+  const { messages, upsertMessage } = useTranscript();
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture();
-  const { enqueueBase64Audio, clearQueue, isPlaying, close } = useAudioPlayback();
+  const { manager: playback, isPlaying, close } = useAudioPlayback();
+  const sync = useTranscriptSync(playback, upsertMessage);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<SessionWebSocket | null>(null);
   const [showSummary, setShowSummary] = useState(false);
@@ -74,32 +76,14 @@ export default function PlaygroundSession() {
         const ws = new SessionWebSocket({
           sessionType: 'playground',
           refId: topic.id,
-          onAudioOutput: (audio) => {
-            const int16 = new Int16Array(audio);
-            const bytes = new Uint8Array(int16.buffer);
-            let bin = '';
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-            enqueueBase64Audio(btoa(bin));
-          },
+          ...sync.handlers,
           onAiSpeakingChange: (speaking) => {
             aiSpeakingRef.current = speaking;
-          },
-          onContentStart: (role) => {
-            startNewMessage(role === 'USER' ? 'USER' : 'ASSISTANT');
-          },
-          onContentEnd: () => {
-            finalizeCurrentMessage();
-          },
-          onTextOutput: (text) => {
-            appendToCurrentMessage(text);
           },
           onLevelUp: () => { /* playground sessions do not trigger level-up */ },
           onConnectionStatus: (status) => {
             if (status === 'authenticated') sessionStore.setWsConnected(true);
-            else if (status === 'closed') setConnectionLost(true);
-          },
-          onInterrupted: () => {
-            clearQueue();
+            else if (status === 'closed') { sync.reset(); setConnectionLost(true); }
           },
           onError: (err) => console.error('[PlaygroundSession WS]', err),
         });
