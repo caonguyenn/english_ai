@@ -15,6 +15,14 @@ from app.db.session import engine
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     configure_logging()
+
+    # Startup validation for non-dev environments
+    if settings.ENVIRONMENT != "development":
+        if not settings.INTERNAL_SECRET or settings.INTERNAL_SECRET == "change-me-in-production":
+            raise RuntimeError(
+                "INTERNAL_SECRET must be set to a secure value in non-development environments"
+            )
+
     await fetch_jwks()
     refresh_task = asyncio.create_task(refresh_jwks_background())
     yield
@@ -32,12 +40,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS — allow all origins in development, tighten in production
-_origins = ["*"] if settings.ENVIRONMENT == "development" else []
-
+# CORS — use configured origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_origins,
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

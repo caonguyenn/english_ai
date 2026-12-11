@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, Enum, ForeignKey, JSON, SmallInteger, Text, Uuid, func
+from sqlalchemy import DateTime, Enum, ForeignKey, JSON, SmallInteger, String, Text, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDPrimaryKey
@@ -43,6 +43,7 @@ class Session(UUIDPrimaryKey, Base):
     summary_json: Mapped[Any] = mapped_column(JSON, nullable=True)
     xp_awarded: Mapped[int] = mapped_column(nullable=False, default=0)
     current_stage: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    analysis_status: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
 
     skill_scores: Mapped[list["SkillScore"]] = relationship(
         "SkillScore", back_populates="session", lazy="raise"
@@ -51,6 +52,8 @@ class Session(UUIDPrimaryKey, Base):
 
 class SkillScore(UUIDPrimaryKey, Base):
     __tablename__ = "skill_scores"
+    # Matches migration 21b20bfc8723; the internal scores upsert relies on it
+    __table_args__ = (UniqueConstraint("session_id", "skill", name="uq_skill_scores_session_skill"),)
 
     session_id: Mapped[UUID] = mapped_column(
         Uuid, ForeignKey("sessions.id", ondelete="CASCADE"), nullable=False, index=True

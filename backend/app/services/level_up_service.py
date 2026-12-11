@@ -26,6 +26,32 @@ class LevelUpService:
         No session count / score checks — placement is the very first session.
         Selects the module whose band range contains placement_band.
         """
+        # Reject if placement already completed
+        if student.placement_completed_at is not None:
+            return {
+                "approved": False,
+                "reason": "Placement already completed",
+                "new_module_id": None,
+            }
+
+        # Verify session ownership and type
+        if session_id:
+            session = await db.get(Session, session_id)
+            if not session:
+                return {"approved": False, "reason": "Session not found", "new_module_id": None}
+            if session.student_id != student.id:
+                return {
+                    "approved": False,
+                    "reason": "Session does not belong to student",
+                    "new_module_id": None,
+                }
+            if session.session_type.value != "placement":
+                return {
+                    "approved": False,
+                    "reason": "Session is not a placement session",
+                    "new_module_id": None,
+                }
+
         placement_band: float = float(evidence.get("placement_band", 3.0))
         placement_band = max(2.0, min(9.0, placement_band))
 
@@ -49,6 +75,7 @@ class LevelUpService:
         from_module_id = student.current_module_id
         student.current_module_id = module.id
         student.placement_band = placement_band
+        student.placement_completed_at = datetime.now(tz=timezone.utc)
 
         audit = LevelAuditLog(
             student_id=student.id,
@@ -91,7 +118,7 @@ class LevelUpService:
         if student.current_module_id is None:
             return {"approved": False, "reason": "No module assigned", "new_module_id": None}
 
-        # --- Check 1: minimum sessions ---
+        # --- Check 1: minimum sessions (only count sessions with ≥1 skill score) ---
         class_ids_result = await db.execute(
             select(Class.id).where(Class.module_id == student.current_module_id)
         )
@@ -104,8 +131,12 @@ class LevelUpService:
                 "new_module_id": None,
             }
 
+        # Count only sessions that have at least one skill score
         count_result = await db.execute(
-            select(func.count(Session.id)).where(
+            select(func.count(func.distinct(Session.id)))
+            .select_from(Session)
+            .join(SkillScore, Session.id == SkillScore.session_id)
+            .where(
                 Session.student_id == student.id,
                 Session.class_id.in_(class_ids),
                 Session.ended_at.isnot(None),

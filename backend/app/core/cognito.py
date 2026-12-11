@@ -68,7 +68,7 @@ async def refresh_jwks_background() -> None:
 
 
 def verify_token(token: str) -> dict[str, Any]:
-    """Verify a Cognito AccessToken or IdToken.
+    """Verify a Cognito AccessToken.
 
     Returns the decoded JWT payload.
 
@@ -80,7 +80,7 @@ def verify_token(token: str) -> dict[str, Any]:
     if not _jwks_cache:
         if settings.ENVIRONMENT == "development":
             try:
-                return jwt.decode(
+                claims = jwt.decode(
                     token,
                     key=None,  # type: ignore[arg-type]
                     algorithms=["RS256"],
@@ -90,12 +90,14 @@ def verify_token(token: str) -> dict[str, Any]:
                         "verify_aud": False,
                     },
                 )
+                # In dev bypass, skip token_use and client_id validation
+                return claims
             except JWTError as exc:
                 raise HTTPException(status_code=401, detail="Invalid token format") from exc
         raise RuntimeError("JWKS not cached — server not fully initialized")
 
     try:
-        return jwt.decode(
+        claims = jwt.decode(
             token,
             _jwks_cache,
             algorithms=["RS256"],
@@ -105,3 +107,13 @@ def verify_token(token: str) -> dict[str, Any]:
         )
     except JWTError as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired token") from exc
+
+    # Validate token_use and client_id claims (access tokens only)
+    token_use = claims.get("token_use")
+    if token_use != "access":
+        raise HTTPException(status_code=401, detail="Token must be an access token")
+    client_id = claims.get("client_id")
+    if client_id != settings.COGNITO_APP_CLIENT_ID:
+        raise HTTPException(status_code=401, detail="Token client_id mismatch")
+
+    return claims

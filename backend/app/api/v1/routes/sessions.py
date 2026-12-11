@@ -11,6 +11,8 @@ from app.db.models.session import Session
 from app.db.models.student import Student
 from app.schemas.session import (
     ClassCompleteRequest,
+    InternalSessionEnd,
+    InternalSkillScoreCreate,
     LevelUpRequest,
     MAX_TRANSCRIPT_SIZE,
     SessionCreate,
@@ -31,6 +33,8 @@ async def create_session(
     current: Student = Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ) -> SessionResponse:
+    if body.session_type == "placement" and current.placement_completed_at is not None:
+        raise HTTPException(status_code=409, detail="Placement already completed")
     session = await SessionService.create(db, student_id=current.id, data=body)
     return SessionResponse.model_validate(session)
 
@@ -49,6 +53,76 @@ async def get_session(
     return SessionResponse.model_validate(session)
 
 
+@router.post(
+    "/{session_id}/end",
+    include_in_schema=False,
+    dependencies=[Depends(require_internal)],
+    response_model=SessionResponse,
+)
+async def end_session(
+    session_id: UUID,
+    body: InternalSessionEnd,
+    db: AsyncSession = Depends(get_db),
+) -> SessionResponse:
+    """Internal endpoint: WS posts transcript after session close.
+
+    Per C-A contract: idempotent (no-op if transcript already set), sets ended_at
+    (server time) if null, stores transcript (≤1 MB, truncates oldest turns), enqueues
+    Celery if ≥1 USER turn else sets analysis_status=unavailable.
+    """
+    from datetime import datetime, timezone
+    from starlette.concurrency import run_in_threadpool
+
+    student = await StudentService.get_by_cognito_sub(db, body.student_sub)
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    session = await SessionService.get(db, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.student_id != student.id:
+        raise HTTPException(status_code=403, detail="Session does not belong to student")
+
+    # Idempotent: if transcript already set, return as-is
+    if session.transcript_json is not None:
+        return SessionResponse.model_validate(session)
+
+    # Truncate transcript if > 1MB
+    transcript_dict = body.transcript.model_dump()
+    transcript_json_str = json.dumps(transcript_dict)
+    if len(transcript_json_str.encode("utf-8")) > MAX_TRANSCRIPT_SIZE:
+        turns = transcript_dict.get("turns", [])
+        while turns and len(json.dumps(transcript_dict).encode("utf-8")) > MAX_TRANSCRIPT_SIZE:
+            turns.pop(0)  # Remove oldest turn
+        transcript_dict["turns"] = turns
+
+    session.transcript_json = transcript_dict
+    if session.ended_at is None:
+        session.ended_at = datetime.now(tz=timezone.utc)
+
+    # Determine analysis status and enqueue if applicable
+    turns = transcript_dict.get("turns", [])
+    user_turns = [t for t in turns if t.get("role") == "USER"]
+    if len(user_turns) >= 1:
+        session.analysis_status = "pending"
+        await db.commit()
+        await db.refresh(session)
+
+        # Enqueue Celery in threadpool (best-effort)
+        try:
+            from app.tasks.summarize import summarize_session
+            await run_in_threadpool(summarize_session.delay, str(session_id))
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).error("Failed to enqueue Celery task: %s", exc)
+    else:
+        session.analysis_status = "unavailable"
+        await db.commit()
+        await db.refresh(session)
+
+    return SessionResponse.model_validate(session)
+
+
 @router.patch("/{session_id}", response_model=SessionResponse)
 async def patch_session(
     session_id: UUID,
@@ -56,9 +130,10 @@ async def patch_session(
     current: Student = Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ) -> SessionResponse:
-    """End a session. Validates ownership and transcript size.
+    """Legacy client PATCH — now a no-op for ended sessions (idempotent).
 
-    Red Team Fix #11: ownership check + 1 MB transcript limit.
+    WS owns session end via POST /sessions/{id}/end. This endpoint kept for
+    compatibility but does nothing if session already ended.
     """
     session = await SessionService.get(db, session_id)
     if not session:
@@ -66,53 +141,65 @@ async def patch_session(
     if session.student_id != current.id:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    # Enforce transcript size limit before persisting
-    if body.transcript_json is not None:
-        size = len(json.dumps(body.transcript_json).encode("utf-8"))
-        if size > MAX_TRANSCRIPT_SIZE:
-            raise HTTPException(
-                status_code=413,
-                detail=f"transcript_json exceeds 1 MB limit ({size} bytes)",
-            )
+    # If already ended, return as-is (idempotent)
+    if session.ended_at is not None:
+        return SessionResponse.model_validate(session)
 
-    updated = await SessionService.end_session(db, session, body)
+    # Mark ended if requested (server time)
+    if body.ended_at is not None:
+        from datetime import datetime, timezone
+        session.ended_at = datetime.now(tz=timezone.utc)
+        await db.commit()
+        await db.refresh(session)
 
-    # Fire async summarization — best-effort, never block the response
-    if updated.transcript_json:
-        try:
-            from app.tasks.summarize import summarize_session
-            summarize_session.delay(str(updated.id))
-        except Exception:
-            # Celery worker not running (common in dev) — skip silently
-            pass
-
-    return SessionResponse.model_validate(updated)
+    return SessionResponse.model_validate(session)
 
 
-@router.post("/{session_id}/scores", status_code=201)
+@router.post(
+    "/{session_id}/scores",
+    status_code=201,
+    include_in_schema=False,
+    dependencies=[Depends(require_internal)],
+)
 async def add_skill_score(
     session_id: UUID,
-    body: SkillScoreCreate,
-    current: Student = Depends(get_current_student),
+    body: InternalSkillScoreCreate,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Append a skill score to a session. Ownership-checked.
+    """Internal endpoint: WS posts skill scores via internal secret.
 
-    Red Team Fix #11: verify session belongs to current student.
+    Upserts on UNIQUE(session_id, skill) — latest wins.
     """
+    student = await StudentService.get_by_cognito_sub(db, body.student_sub)
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
     session = await SessionService.get(db, session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    if session.student_id != current.id:
-        raise HTTPException(status_code=403, detail="Access denied")
+    if session.student_id != student.id:
+        raise HTTPException(status_code=403, detail="Session does not belong to student")
 
-    score = await SessionService.add_skill_score(db, session_id=session_id, data=body)
-    return {
-        "id": str(score.id),
-        "session_id": str(score.session_id),
-        "skill": score.skill,
-        "score": score.score,
-    }
+    # Upsert score (latest wins on conflict)
+    from app.db.models.session import SkillScore
+    from sqlalchemy.dialects.postgresql import insert
+    from datetime import datetime, timezone
+
+    stmt = insert(SkillScore).values(
+        session_id=session_id,
+        skill=body.skill,
+        score=body.score,
+        notes=body.notes,
+        recorded_at=datetime.now(tz=timezone.utc),
+    )
+    stmt = stmt.on_conflict_do_update(
+        constraint="uq_skill_scores_session_skill",
+        set_={"score": body.score, "notes": body.notes, "recorded_at": datetime.now(tz=timezone.utc)},
+    )
+    result = await db.execute(stmt)
+    await db.commit()
+
+    return {"session_id": str(session_id), "skill": body.skill, "score": body.score}
 
 
 @router.post(
@@ -136,11 +223,16 @@ async def trigger_level_up(
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
 
-    # Look up the session to determine its type
+    # Session must exist, belong to this student, and still be live (applies to both branches)
     session = await SessionService.get(db, session_id)
-    is_placement = session is not None and session.session_type.value == "placement"
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if session.student_id != student.id:
+        raise HTTPException(status_code=403, detail="Session does not belong to student")
+    if session.ended_at is not None:
+        raise HTTPException(status_code=409, detail="Session already ended")
 
-    if is_placement:
+    if session.session_type.value == "placement":
         # Placement bypasses session-count and score validation
         result = await LevelUpService.handle_placement(
             db,

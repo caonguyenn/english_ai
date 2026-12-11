@@ -6,14 +6,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.learning import AnalysisResult
 from app.db.models.mock_test import MockTestResult
+from app.db.models.session import Session
 from app.schemas.mock_test import MockTestResultOut
 
 
 async def get_mock_result(db: AsyncSession, session_id: UUID) -> MockTestResultOut:
     """Read analysis_results for this session and map to IELTS criterion names.
 
-    Returns 'pending' state if Phase 1 analysis has not yet landed.
+    Per C-E contract: returns status from session.analysis_status.
     """
+    # Fetch session for analysis_status
+    session = await db.get(Session, session_id)
+    if not session:
+        return MockTestResultOut(session_id=session_id, status="pending")
+
+    # Per C-E contract: return status from session.analysis_status
+    if session.analysis_status == "failed":
+        return MockTestResultOut(session_id=session_id, status="failed")
+    elif session.analysis_status == "unavailable":
+        return MockTestResultOut(session_id=session_id, status="unavailable")
+    elif session.analysis_status == "pending":
+        return MockTestResultOut(session_id=session_id, status="pending")
+    elif session.analysis_status != "ready":
+        # analysis_status is None — check if ended without transcript
+        if session.ended_at and not session.transcript_json:
+            return MockTestResultOut(session_id=session_id, status="unavailable")
+        return MockTestResultOut(session_id=session_id, status="pending")
+
     # Parallel lookups for analysis and mock metadata
     analysis_row = await db.execute(
         select(AnalysisResult).where(AnalysisResult.session_id == session_id)

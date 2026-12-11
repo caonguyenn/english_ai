@@ -26,10 +26,11 @@ class Settings(BaseSettings):
     S3_BUCKET_NAME: str = ""
 
     # App
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     REST_PORT: int = 8000
     WS_PORT: int = 8080
     LOG_LEVEL: str = "INFO"
+    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]  # .env: JSON list
 
     # Level-up thresholds
     LEVELUP_MIN_SESSIONS: int = 5

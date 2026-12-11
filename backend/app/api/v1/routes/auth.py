@@ -106,33 +106,45 @@ async def get_me(
 
 @router.post("/confirm-placement", status_code=200)
 async def confirm_placement(
-    body: ConfirmPlacementRequest,
     current: Student = Depends(get_current_student),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    """Set module and placement band after placement session completes.
+    """Confirm placement — module and band derived from latest placement audit row.
 
-    Red Team Fix #1: re-fetch student in THIS db session (current may be detached).
-    Red Team Fix #5: idempotency guard — 409 if already completed.
+    Per C-G contract: body fields ignored; idempotent once placed; 409 if no placement audit.
     """
+    from sqlalchemy import select, desc
+    from app.db.models.level_audit import LevelAuditLog
+
     student = await db.get(Student, current.id)
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
 
     if student.placement_completed_at is not None:
-        raise HTTPException(status_code=409, detail="Placement already completed")
+        # handle_placement (WS tool) already applied the result — confirm is an idempotent ack.
+        return {"status": "ok"}
 
-    module = await db.get(Module, body.module_id)
-    if not module:
-        raise HTTPException(status_code=404, detail="Module not found")
-
-    if not (0.0 <= body.placement_band <= 9.0):
-        raise HTTPException(
-            status_code=422, detail="placement_band must be between 0.0 and 9.0"
+    # Find latest audit row produced by a PLACEMENT session (not a regular level-up)
+    from app.db.models.session import Session as SessionModel, SessionType
+    audit_result = await db.execute(
+        select(LevelAuditLog)
+        .join(SessionModel, SessionModel.id == LevelAuditLog.session_id)
+        .where(
+            LevelAuditLog.student_id == student.id,
+            SessionModel.session_type == SessionType.placement,
         )
+        .order_by(desc(LevelAuditLog.created_at))
+        .limit(1)
+    )
+    audit = audit_result.scalar_one_or_none()
+    if not audit or audit.to_module_id is None:
+        raise HTTPException(status_code=409, detail="No placement audit found")
 
-    student.current_module_id = body.module_id
-    student.placement_band = body.placement_band
+    # Derive module and band from audit
+    student.current_module_id = audit.to_module_id
+    # Band is in evidence_json.placement_band
+    placement_band = audit.evidence_json.get("placement_band", 3.0) if audit.evidence_json else 3.0
+    student.placement_band = float(placement_band)
     student.placement_completed_at = datetime.now(tz=timezone.utc)
     await db.commit()
 

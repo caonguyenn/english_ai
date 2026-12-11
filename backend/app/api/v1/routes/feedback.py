@@ -67,12 +67,19 @@ async def get_session_analysis(
         raise HTTPException(status_code=404, detail="Session not found")
     _assert_own(current, session.student_id)
 
+    # Per C-E contract: return status from session.analysis_status.
+    # "ready" / NULL (pre-migration rows may have analysis without a status) fall through
+    # to the row lookup below.
+    if session.analysis_status in ("failed", "unavailable", "pending"):
+        return AnalysisOut(session_id=session_id, status=session.analysis_status)
+
     result = await db.execute(
         select(AnalysisResult).where(AnalysisResult.session_id == session_id)
     )
     analysis = result.scalar_one_or_none()
     if not analysis:
-        return AnalysisOut(session_id=session_id, status="pending")
+        # NULL status + ended = legacy/never-analyzed session; still live = not ended yet
+        return AnalysisOut(session_id=session_id, status="unavailable" if session.ended_at else "pending")
 
     # Parse grammar_mistakes — field names vary between Nova Lite tool schema and storage
     raw_grammar: list = analysis.grammar_mistakes or []

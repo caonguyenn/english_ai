@@ -65,6 +65,8 @@ async def require_admin(request: Request) -> dict[str, Any]:
 
 def require_internal(request: Request) -> None:
     """Validate the X-Internal-Secret header for service-to-service calls."""
+    import hmac
     secret = request.headers.get("X-Internal-Secret", "")
-    if not secret or secret != settings.INTERNAL_SECRET:
+    expected = settings.INTERNAL_SECRET
+    if not secret or not expected or not hmac.compare_digest(secret, expected):
         raise HTTPException(status_code=403, detail="Invalid internal secret")

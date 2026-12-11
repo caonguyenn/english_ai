@@ -10,6 +10,7 @@ from app.db.models.gamification import Streak, Achievement, StudentAchievement
 from app.db.models.grammar import StudentGrammarWeakness, GrammarExercise
 from app.db.models.vocab import StudentVocabulary, WordUnlock
 from app.db.models.mock_test import MockTestResult
+from app.db.models.xp_ledger import XpLedger
 
 __all__ = [
     "Student",
@@ -32,4 +33,5 @@ __all__ = [
     "StudentVocabulary",
     "WordUnlock",
     "MockTestResult",
+    "XpLedger",
 ]

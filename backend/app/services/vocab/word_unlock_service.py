@@ -14,18 +14,19 @@ logger = logging.getLogger(__name__)
 WORD_UNLOCK_XP = 20
 
 
-def detect_and_award(
+def detect_and_award_sync(
     db: SyncSession,
     student_id: UUID,
     analysis_result,
 ) -> list[str]:
     """For unlocked words with used_at NULL that appear in session's vocab_usage,
-    set used_at, award +20 XP (idempotent), mark mastery as mastered.
+    set used_at, award +20 XP via ledger (idempotent), mark mastery as mastered.
 
     Returns list of newly-awarded word strings.
     """
+    from sqlalchemy import update
     from app.db.models.vocab import StudentVocabulary, WordUnlock
-    from app.db.models.student import Student
+    from app.services.xp_ledger_service import award_xp_sync
 
     raw_vocab = analysis_result.vocab_usage or []
     words_used = {
@@ -52,28 +53,44 @@ def detect_and_award(
     for unlock in pending_unlocks:
         if unlock.word.lower() not in words_used:
             continue
-        # Award XP (idempotent — used_at was NULL)
-        unlock.used_at = now
-        unlock.xp_awarded = WORD_UNLOCK_XP
 
-        # Update student XP
-        student = db.execute(select(Student).where(Student.id == student_id)).scalar_one_or_none()
-        if student:
-            student.xp_total = (student.xp_total or 0) + WORD_UNLOCK_XP
-
-        # Bump mastery to mastered level
-        vocab = db.execute(
-            select(StudentVocabulary).where(
-                and_(
-                    StudentVocabulary.student_id == student_id,
-                    StudentVocabulary.word == unlock.word.lower(),
-                )
+        # Conditional UPDATE: only if used_at IS NULL (idempotent)
+        result = db.execute(
+            update(WordUnlock)
+            .where(
+                WordUnlock.id == unlock.id,
+                WordUnlock.used_at == None,  # noqa: E711
             )
-        ).scalar_one_or_none()
-        if vocab:
-            vocab.mastery_score = mastered_jump(vocab.mastery_score)
+            .values(used_at=now, xp_awarded=WORD_UNLOCK_XP)
+            .returning(WordUnlock.id)
+        )
+        if not result.scalar_one_or_none():
+            # Already awarded by another task
+            continue
 
-        awarded.append(unlock.word)
+        # Award XP via ledger (idempotent)
+        xp_given = award_xp_sync(
+            db,
+            student_id=student_id,
+            source_type="word_unlock",
+            source_id=str(unlock.id),
+            amount=WORD_UNLOCK_XP,
+        )
+
+        if xp_given > 0:
+            # Bump mastery to mastered level
+            vocab = db.execute(
+                select(StudentVocabulary).where(
+                    and_(
+                        StudentVocabulary.student_id == student_id,
+                        StudentVocabulary.word == unlock.word.lower(),
+                    )
+                )
+            ).scalar_one_or_none()
+            if vocab:
+                vocab.mastery_score = mastered_jump(vocab.mastery_score)
+
+            awarded.append(unlock.word)
 
     if awarded:
         db.flush()

@@ -24,12 +24,14 @@ def summarize_session(self, session_id: str) -> None:  # type: ignore[override]
     Steps:
     1. Extract heuristic summary (legacy, kept for prompt_builder context injection).
     2. Call Nova Lite for structured analysis.
-    3. Persist analysis_results row.
+    3. Persist analysis_results row + set analysis_status="ready".
     4. Upsert student_learning_profiles.
     5. Regenerate study_plans.
+    6-8. Non-fatal: memories, grammar, vocab (each in savepoint).
     """
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
+    from celery.exceptions import Retry
 
     from app.core.config import settings
     from app.db.models.session import Session as SessionModel
@@ -48,6 +50,11 @@ def summarize_session(self, session_id: str) -> None:  # type: ignore[override]
                 logger.info("summarize_session: session %s has no transcript — skipping", session_id)
                 return
 
+            # Idempotency: skip if analysis already completed
+            if session.analysis_status == "ready":
+                logger.info("summarize_session: session %s already analyzed", session_id)
+                return
+
             # Step 1: heuristic summary (used by prompt_builder for context injection)
             summary = _extract_summary(session.transcript_json)
             session.summary_json = summary
@@ -55,26 +62,69 @@ def summarize_session(self, session_id: str) -> None:  # type: ignore[override]
 
             # Steps 2-5: Nova Lite analysis pipeline.
             # Retriable errors (Nova parse failure, AWS transient) propagate to Celery retry.
-            # Non-retriable bugs (unexpected exceptions) are logged and swallowed so the
-            # already-flushed summary_json is still committed.
+            # Non-retriable bugs (unexpected exceptions) set analysis_status="failed".
             try:
                 _run_analysis_pipeline(db, session)
-            except (ValidationError, ValueError, botocore.exceptions.BotoCoreError) as exc:
-                # Retriable: raise so Celery retries up to max_retries
-                raise self.retry(exc=exc)
+                session.analysis_status = "ready"
+            except (ValidationError, ValueError, botocore.exceptions.BotoCoreError, botocore.exceptions.ClientError) as exc:
+                if not _is_retriable(exc) or self.request.retries >= self.max_retries:
+                    logger.error("summarize_session: giving up session=%s: %s", session_id, exc)
+                    _mark_failed(db, session, summary)
+                    return
+                raise self.retry(exc=exc)  # Retry propagates past the outer handler below
             except Exception as exc:
                 logger.error(
                     "summarize_session: analysis pipeline non-retriable failure session=%s: %s",
                     session_id, exc,
                 )
+                _mark_failed(db, session, summary)
+                return
 
             db.commit()
-            logger.info("summarize_session: session %s complete", session_id)
+            logger.info("summarize_session: session %s complete (status=%s)", session_id, session.analysis_status)
+    except Retry:
+        # Re-raise Retry exceptions to Celery
+        raise
     except Exception as exc:
         logger.error("summarize_session failed for session %s: %s", session_id, exc)
+        if self.request.retries >= self.max_retries:
+            _mark_failed_fresh(SyncSession, session_id)
+            raise
         raise self.retry(exc=exc)
     finally:
         engine.dispose()
+
+
+_RETRIABLE_AWS_CODES = frozenset({"ThrottlingException", "TooManyRequestsException", "ServiceUnavailable"})
+
+
+def _is_retriable(exc: Exception) -> bool:
+    """Non-throttling AWS ClientErrors (auth, validation) won't succeed on retry."""
+    if isinstance(exc, botocore.exceptions.ClientError):
+        return exc.response.get("Error", {}).get("Code", "") in _RETRIABLE_AWS_CODES
+    return True
+
+
+def _mark_failed_fresh(session_factory, session_id: str) -> None:
+    """Best-effort: record failure in a new DB session so the UI stops showing 'pending'."""
+    from app.db.models.session import Session as SessionModel
+
+    try:
+        with session_factory() as db:
+            session = db.get(SessionModel, UUID(session_id))
+            if session and session.analysis_status != "ready":
+                session.analysis_status = "failed"
+                db.commit()
+    except Exception as exc:  # DB may be the reason we failed — nothing more to do
+        logger.error("summarize_session: could not mark session %s failed: %s", session_id, exc)
+
+
+def _mark_failed(db, session, summary: dict) -> None:
+    """Discard partial pipeline writes, keep the heuristic summary, record failure."""
+    db.rollback()
+    session.summary_json = summary
+    session.analysis_status = "failed"
+    db.commit()
 
 
 def _run_analysis_pipeline(db, session) -> None:
@@ -143,19 +193,21 @@ def _run_analysis_pipeline(db, session) -> None:
         ))
 
     # Phase 2: Memory extraction (non-fatal — failure must not abort the analysis)
+    # Wrapped in savepoint to prevent abort on constraint violation
     try:
-        from app.services.analysis import memory_extractor
-        from app.services.memory_service import upsert_many_sync
+        with db.begin_nested():
+            from app.services.analysis import memory_extractor
+            from app.services.memory_service import upsert_many_sync
 
-        transcript_text, _ = transcript_serializer.serialize(session.transcript_json)
-        if transcript_text:
-            facts = memory_extractor.extract(transcript_text, str(session.student_id))
-            if facts:
-                upsert_many_sync(db, session.student_id, session.id, facts)
-                logger.info(
-                    "memory_extractor: stored %d facts for student %s",
-                    len(facts), session.student_id,
-                )
+            transcript_text, _ = transcript_serializer.serialize(session.transcript_json)
+            if transcript_text:
+                facts = memory_extractor.extract(transcript_text, str(session.student_id))
+                if facts:
+                    upsert_many_sync(db, session.student_id, session.id, facts)
+                    logger.info(
+                        "memory_extractor: stored %d facts for student %s",
+                        len(facts), session.student_id,
+                    )
     except Exception as exc:
         logger.error(
             "summarize_session: memory extraction failed (non-fatal): %s", exc
@@ -163,20 +215,22 @@ def _run_analysis_pipeline(db, session) -> None:
 
     # Phase 4: Grammar aggregation (non-fatal — failure must not abort analysis)
     try:
-        from app.services.grammar.aggregator import aggregate as grammar_aggregate
-        grammar_aggregate(db, session.student_id, analysis_row)
-        logger.info("grammar_aggregator: processed session %s", session.id)
+        with db.begin_nested():
+            from app.services.grammar.aggregator import aggregate as grammar_aggregate
+            grammar_aggregate(db, session.student_id, analysis_row)
+            logger.info("grammar_aggregator: processed session %s", session.id)
     except Exception as exc:
         logger.error("summarize_session: grammar aggregation failed (non-fatal): %s", exc)
 
     # Phase 5: Vocabulary fold (non-fatal)
     try:
-        from app.services.vocab.vocab_service import upsert_usage as vocab_upsert
-        from app.services.vocab.word_unlock_service import detect_and_award
-        vocab_upsert(db, session.student_id, analysis_row)
-        awarded = detect_and_award(db, session.student_id, analysis_row)
-        if awarded:
-            logger.info("word_unlock: awarded for words %s session=%s", awarded, session.id)
+        with db.begin_nested():
+            from app.services.vocab.vocab_service import upsert_usage as vocab_upsert
+            from app.services.vocab.word_unlock_service import detect_and_award_sync
+            vocab_upsert(db, session.student_id, analysis_row)
+            awarded = detect_and_award_sync(db, session.student_id, analysis_row)
+            if awarded:
+                logger.info("word_unlock: awarded for words %s session=%s", awarded, session.id)
     except Exception as exc:
         logger.error("summarize_session: vocab fold failed (non-fatal): %s", exc)
 
