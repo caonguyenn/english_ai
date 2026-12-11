@@ -7,6 +7,27 @@
 
 ## [Unreleased]
 
+### Fixed — full-repo review (2026-12-11, plan `plans/261211-0205-review-fixes-critical-high/`)
+- **Critical:** Post-session pipeline never ran — no code sent `transcript_json`. WS now builds the transcript (USER + FINAL assistant text) and finalizes every session via internal `POST /sessions/{id}/end`; frontend no longer PATCHes session end.
+- **Critical (security):** Client could set its own XP via `PATCH /sessions/{id}` `xp_awarded`. Student PATCH now accepts only `ended_at` (server time); all XP flows through new `xp_ledger` (UNIQUE source key, `INSERT … ON CONFLICT DO NOTHING`, in-SQL increment).
+- **Critical (security):** Auth failed open — `ENVIRONMENT` defaulted to `development` (unsigned JWTs accepted). Default now `production`; non-dev startup fails on JWKS failure or weak `INTERNAL_SECRET`; `hmac.compare_digest`; `token_use`/`client_id` checks (backend + ws).
+- **High:** `mock_test` sessions rejected (422) → allowed. Skill scores internal-only + UNIQUE(session, skill). Placement one-time, module derived from placement audit row; confirm-placement idempotent. Level-up internal route checks session ownership/liveness.
+- **High:** Grammar answer / word-unlock / class XP races (double award) → conditional UPDATE + ledger. Celery retry double-scheduling, partial-write commits, and stuck "pending" on exhausted retries fixed; new `sessions.analysis_status` (`pending|ready|failed|unavailable`).
+- **High:** Sync Bedrock call in async grammar route moved to threadpool.
+- **High (audio):** Half-duplex mic gate now also waits for the local playback queue to drain (`isPlaying()`), releases only on AUDIO `contentEnd`, clears queue on barge-in. Keepalive silence only when client audio idle >300 ms (no longer spliced into live speech). Supersedes the 800 ms-timer-only gate fix.
+- **High (WS):** Nova Sonic ~8-min connection cap → stream rotation at `SESSION_ROTATE_SECONDS` (360) with condensed history; `close()` no longer leaks tasks; WS validates session ownership/type/ref before opening Bedrock; `session_id` must be a UUID.
+- **High (frontend):** Refresh token moved to HttpOnly cookie (`/auth/session|refresh|logout`), silent refresh + single-flight 401 retry, reload keeps the user logged in; React Query cache cleared on logout; bounded analysis polling with failed/unavailable states; grammar double-submit guard; IELTS Part 2 cue card via `show_cue_card` tool → `cueCard` WS event; no orphan WS on early unmount.
+
+### Added
+- Profile page: "What your tutor remembers" (AI memories) and "Words unlocked" sections.
+- Migration `21b20bfc8723`: `xp_ledger`, `sessions.analysis_status`, skill_scores dedupe + unique constraint.
+- Settings: `CORS_ORIGINS` (JSON list, backend), `SESSION_ROTATE_SECONDS` (ws).
+
+### Breaking
+- `POST /sessions/{id}/scores` now requires `X-Internal-Secret` + `student_sub` (student Bearer rejected).
+- `PATCH /sessions/{id}` ignores `xp_awarded`, `transcript_json`, `summary_json`.
+- Deployments must set `ENVIRONMENT=development` explicitly for local dev bypass, a strong `INTERNAL_SECRET`, and `CORS_ORIGINS`.
+
 ### Planned for Next Release
 - Phase 2: Feedback & Memory UI (post-session analysis display, student facts extraction)
 - Phase 3: Gamification (streaks, achievements, XP multipliers)

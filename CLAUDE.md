@@ -28,9 +28,6 @@ english-ai-platform/
 │   └── .env                 ← frontend-specific env
 ├── backend/                 ← FastAPI REST  (port 8000)
 ├── ws/                      ← FastAPI WebSocket  (port 8080)  ← SEPARATE process
-└── infra/
-    └── lambda/
-        └── post_confirmation.py   ← Cognito trigger
 ```
 
 ---
@@ -65,7 +62,7 @@ english-ai-platform/
 - `AccessToken` stored **in memory only** — never `localStorage`
 - `RefreshToken` in **HttpOnly cookie** only
 - All REST requests: `Authorization: Bearer <AccessToken>`
-- WebSocket handshake: `Authorization: Bearer <AccessToken>` header — never in URL
+- WebSocket auth: first message `{"type":"auth","token":"<AccessToken>","session_id":"<uuid>"}` (browsers can't set WS headers) — never in URL
 - Backend: validate tokens via Cognito JWKS cached at startup — never call JWKS per request
 
 ### Audio — exact specs, never deviate
@@ -293,7 +290,9 @@ Enums:
 |---|---|---|
 | GET | `/health` | public |
 | GET | `/auth/me` | profile + `placement_required` flag |
-| POST | `/auth/confirm-placement` | sets module + placement_completed_at |
+| POST | `/auth/register` | idempotent — creates the `students` row after Cognito sign-in |
+| POST | `/auth/confirm-placement` | idempotent ack; module derived from placement audit row (body ignored) |
+| POST | `/auth/session` · `/auth/refresh` · `/auth/logout` | HttpOnly `ea_refresh` cookie: store / exchange for access token / clear+revoke |
 | GET/PUT | `/students/{id}` | own record only |
 | GET | `/students/{id}/progress` | XP, module, weak areas |
 | GET | `/students/{id}/audit-log` | level-up history |
@@ -312,9 +311,10 @@ Enums:
 | GET | `/classes/{id}` | |
 | GET | `/classes/{id}/stages` | vocab + grammar_focus for 4-stage lessons |
 | POST | `/sessions` | create at session start |
-| PATCH | `/sessions/{id}` | update on end (transcript, xp_awarded) |
+| PATCH | `/sessions/{id}` | student: `ended_at` only (server time). XP/transcript are never client-set |
+| POST | `/sessions/{id}/end` | **internal** (X-Internal-Secret) — WS posts transcript, enqueues Celery |
 | PATCH | `/sessions/{id}/stage` | update current_stage (1-4) |
-| POST | `/sessions/{id}/scores` | append skill score |
+| POST | `/sessions/{id}/scores` | **internal** (X-Internal-Secret + student_sub) — upsert per (session, skill) |
 | GET | `/sessions/{id}/analysis` | post-session analysis (pending if Celery hasn't run) |
 | GET | `/sessions/{id}/mock-result` | IELTS band breakdown (pending until analysis lands) |
 | POST | `/grammar-exercises/{id}/answer` | grade answer; returns correct option + XP |
@@ -327,10 +327,11 @@ WS /ws/session?type=class&ref_id={class_id}
 WS /ws/session?type=playground&ref_id={topic_id}
 WS /ws/session?type=placement
 WS /ws/session?type=mock_test
-Header: Authorization: Bearer <AccessToken>
+First message: {"type":"auth","token":"<AccessToken>","session_id":"<uuid>"}
 ```
 
-Binary frames = PCM audio. JSON frames = control events (`levelUp`, `classComplete`, `error`).
+Binary frames = PCM audio. JSON frames = control events (`levelUp`, `classComplete`, `cueCard`, `error`).
+WS owns session end: on close it posts the transcript to `/sessions/{id}/end`. Nova Sonic streams rotate every `SESSION_ROTATE_SECONDS` (connection cap ~8 min).
 
 ---
 
@@ -435,8 +436,14 @@ PLAYGROUND_XP_DAILY_CAP_PCT=60
 MEMORY_INJECT_MIN_CONFIDENCE=60
 MEMORY_INJECT_MAX_COUNT=8
 
-# Internal service-to-service secret (WS → REST level-up endpoint)
+# Internal service-to-service secret (WS → REST internal endpoints) — servers refuse the default outside development
 INTERNAL_SECRET=change-me-in-production
+
+# CORS (JSON list; credentials enabled, so never "*")
+CORS_ORIGINS=["http://localhost:5173"]
+
+# WS: rotate Nova Sonic stream before its ~8-min connection cap
+SESSION_ROTATE_SECONDS=360
 
 # Grammar practice XP
 GRAMMAR_BASE_XP=10
@@ -477,12 +484,12 @@ cd backend && python scripts/seed.py
 - **JWKS caching**: fetch once at startup, cache globally. Never fetch per request.
 - **WS is DB-free**: `ws/` fetches all context via REST. Never import `app.db` models in `ws/`.
 - **Answer key hiding**: grammar exercise create response NEVER includes `answer`/`explanation` — only returned in the grade response.
-- **XP idempotency**: word-unlock XP guarded by `used_at IS NULL`. Grammar exercise XP guarded by `answered_correctly IS NULL`. Never award twice.
+- **XP idempotency**: ALL XP goes through `xp_ledger_service.award_xp_async/_sync` (UNIQUE(source_type, source_id), ON CONFLICT DO NOTHING, in-SQL increment). Helpers never commit — caller owns the transaction. Never write `xp_total` directly.
 - **Enum migration**: adding values to a Postgres enum (`session_type_enum`) requires `ALTER TYPE ... ADD VALUE IF NOT EXISTS` via `op.execute` — cannot run inside a transaction block.
 - **Audio validation**: reject WS connections immediately if audio is not exactly 16-bit PCM 16kHz mono.
-- **Playground XP cap**: enforced in `session_service.py` — check today's playground XP before awarding.
 - **Level-up cooldown**: query all of `level_audit_log` for the student, not just the current module's entries.
-- **Post-Confirmation Lambda**: must be deployed and wired to Cognito before any user registers. Creates the `students` row. Without it, `/auth/me` returns 404.
+- **Student rows**: created by `POST /auth/register` after Cognito sign-in (no Lambda trigger). Without it, `/auth/me` returns 404.
+- **`ENVIRONMENT` defaults to `production`**: local dev must set `ENVIRONMENT=development` explicitly (enables unsigned dev tokens + `/auth/dev-login`). Non-dev startup refuses weak `INTERNAL_SECRET` or failed JWKS fetch.
 - **Raw transcript in prompt**: never inject `transcript_json` directly — always use `summary_json`. Raw transcripts are too long.
 - **Null `stage_content`**: classes without seeded `stage_content` fall back to legacy single-stage behavior (jump directly to Stage 3). This is intentional.
 - **`mock_test` no `complete_class`**: scoring is post-session via Phase 1 analysis. The `tool_handler.py` guards `complete_class` to no-op for mock_test.
