@@ -1,131 +1,144 @@
-/* ─── Refined design system ──────────────────────────────────────────────────
-   Builds on the tokens in index.css. Principles:
-   - Hierarchy from typography + whitespace, not boxes. Hairlines over cards.
-   - Gold only for primary actions, active state and progress. No glows.
-   - Serif (display) for editorial headings/learning content; sans for UI.
+/* ─── Design system utilities — see docs/DESIGN.md ───────────────────────────
+   Token-driven: every class works in both light (:root) and [data-theme="dark"].
    ──────────────────────────────────────────────────────────────────────── */
 
 :root {
-  /* Type scale (sans UI) */
-  --text-xs:   0.75rem;   /* 12 — metadata */
-  --text-sm:   0.8125rem; /* 13 — supporting */
-  --text-base: 0.9375rem; /* 15 — body */
-  --text-lg:   1.0625rem; /* 17 — lead */
-  /* Type scale (serif display) */
-  --display-sm: 1.375rem; /* 22 — item titles */
-  --display-md: 1.75rem;  /* 28 — section heroes */
-  --display-lg: 2.5rem;   /* 40 — page titles */
-
+  --text-xs:   0.75rem;   /* 12 label */
+  --text-sm:   0.8125rem; /* 13 meta */
+  --text-base: 0.9375rem; /* 15 body */
+  --text-lg:   1.0625rem; /* 17 lead */
+  --display-sm: 1.375rem; /* 22 */
+  --display-md: 1.75rem;  /* 28 */
+  --display-lg: 2.5rem;   /* 40 */
   --hairline: 1px solid var(--border-subtle);
+
+  /* Soft tints for tinted cards / illustration backgrounds */
+  --tint-purple: #EFE8FB; --tint-yellow: #FFF3CC; --tint-mint: #E3F5EA;
+  --tint-pink:   #FCE9F3; --tint-blue:   #E4EFFD; --tint-orange: #FDEBD5;
+}
+[data-theme="dark"] {
+  --tint-purple: rgba(166,139,238,.16); --tint-yellow: rgba(255,212,92,.14); --tint-mint: rgba(139,214,174,.14);
+  --tint-pink:   rgba(245,185,219,.14); --tint-blue:   rgba(105,169,245,.14); --tint-orange: rgba(246,165,74,.14);
 }
 
 /* ─── Typography ─────────────────────────────────────────────────────────── */
 .eyebrow {
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500;
   color: var(--text-secondary);
 }
-.eyebrow-gold { color: var(--accent-gold); }
+.eyebrow-accent, .eyebrow-gold { color: var(--accent); font-weight: 600; }
 
-.display-lg, .display-md, .display-sm {
-  font-family: var(--font-display);
-  font-weight: 600;
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
+.display-lg, .display-md, .display-sm, .section-title {
+  font-family: var(--font-display); font-weight: 600; color: var(--text-primary);
+  letter-spacing: -0.015em; font-optical-sizing: auto;
 }
-.display-lg { font-size: var(--display-lg); line-height: 1.15; }
+.display-lg { font-size: var(--display-lg); line-height: 1.12; }
 .display-md { font-size: var(--display-md); line-height: 1.2; }
 .display-sm { font-size: var(--display-sm); line-height: 1.25; }
-
-.section-title {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
+.section-title { font-size: 1.25rem; line-height: 1.3; }
 .lead  { font-size: var(--text-lg); color: var(--text-secondary); line-height: 1.55; }
 .body  { font-size: var(--text-base); color: var(--text-secondary); line-height: 1.6; }
 .meta  { font-size: var(--text-sm); color: var(--text-secondary); }
 .num   { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* ─── Section rhythm ─────────────────────────────────────────────────────── */
-.section + .section { margin-top: var(--space-12); }
+.section + .section { margin-top: var(--space-10); }
 .section-head {
   display: flex; align-items: baseline; justify-content: space-between;
   gap: var(--space-4); margin-bottom: var(--space-4);
 }
 
-/* ─── Surfaces (use sparingly — one hero per page) ───────────────────────── */
-.panel {
-  background: var(--bg-surface);
-  border: var(--hairline);
-  border-radius: var(--radius-lg);
+/* ─── Cards (one level only — never nest) ────────────────────────────────── */
+.card, .panel {
+  background: var(--bg-surface); border: var(--hairline);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-soft);
 }
-.panel-current { border-color: var(--border-gold); }
+.card-accent, .panel-current { border-color: var(--border-accent); }
+.card-tint { border: none; box-shadow: none; }
+.tint-purple { background: var(--tint-purple); } .tint-yellow { background: var(--tint-yellow); }
+.tint-mint   { background: var(--tint-mint); }   .tint-pink   { background: var(--tint-pink); }
+.tint-blue   { background: var(--tint-blue); }   .tint-orange { background: var(--tint-orange); }
+/* Solid brand card (one per page max) */
+.card-brand { background: var(--purple); color: #fff; border: none; box-shadow: none; }
+.card-brand .eyebrow, .card-brand .meta, .card-brand .body { color: rgba(255,255,255,.82); }
+.card-brand .display-sm, .card-brand .display-md, .card-brand .section-title { color: #fff; }
 
 /* ─── Buttons ────────────────────────────────────────────────────────────── */
 .btn {
-  display: inline-flex; align-items: center; gap: var(--space-2);
-  font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500;
-  padding: 10px 18px; border-radius: var(--radius-pill);
-  border: 1px solid transparent; cursor: pointer; text-decoration: none;
-  transition: background var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600;
+  padding: 11px 20px; border-radius: var(--radius-pill);
+  border: 1px solid transparent; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), transform var(--duration-fast);
 }
-.btn-primary { background: var(--accent-gold); color: var(--text-inverse); }
-.btn-primary:hover { background: var(--accent-gold-bright); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-sm { padding: 7px 14px; font-size: var(--text-xs); }
+.btn-lg { padding: 14px 26px; font-size: var(--text-base); }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .btn-ghost { background: transparent; color: var(--text-primary); border-color: var(--border-default); }
-.btn-ghost:hover { border-color: var(--border-strong); background: var(--bg-glass); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-glass); }
+.btn-yellow { background: var(--yellow); color: var(--navy); }
+.btn-yellow:hover:not(:disabled) { background: #FFCB33; }
+.btn-light { background: #fff; color: var(--purple); }
+.btn-light:hover:not(:disabled) { background: var(--cream); }
+
+/* ─── Badge ──────────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  font-size: var(--text-xs); font-weight: 600; line-height: 1;
+  padding: 5px 10px; border-radius: var(--radius-pill);
+  background: var(--bg-elevated); color: var(--text-secondary);
+}
+.badge-accent { background: var(--accent-soft); color: var(--accent); }
+.badge-yellow { background: var(--yellow); color: var(--navy); }
+.badge-mint   { background: var(--tint-mint); color: var(--status-success); }
 
 /* ─── Progress ───────────────────────────────────────────────────────────── */
-.progress { height: 4px; background: var(--border-default); border-radius: var(--radius-pill); overflow: hidden; }
-.progress-fill { height: 100%; background: var(--accent-gold); border-radius: inherit; transition: width 600ms var(--ease-out-expo); }
+.progress { height: 8px; background: var(--bg-elevated); border-radius: var(--radius-pill); overflow: hidden; }
+.progress-sm { height: 5px; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: inherit; transition: width 600ms var(--ease-out-expo); }
 
-/* ─── Hairline list (replaces stacks of cards) ───────────────────────────── */
-.row-list { list-style: none; border-top: var(--hairline); }
-.row-list > li { border-bottom: var(--hairline); }
+/* ─── Hairline list ──────────────────────────────────────────────────────── */
+.row-list { list-style: none; }
+.row-list > li + li { border-top: var(--hairline); }
 .row {
   display: flex; align-items: center; gap: var(--space-4);
-  padding: 14px 4px; width: 100%;
+  padding: 14px 8px; width: 100%; border-radius: var(--radius-md);
   background: none; border: none; color: inherit; font: inherit; text-align: left;
 }
 button.row, a.row { cursor: pointer; text-decoration: none; transition: background var(--duration-fast); }
 button.row:hover, a.row:hover { background: var(--bg-glass); }
 button.row:disabled:hover { background: none; }
 
-/* ─── Icon tile (one consistent icon treatment) ──────────────────────────── */
+/* ─── Icon tile ──────────────────────────────────────────────────────────── */
 .icon-tile {
   width: 40px; height: 40px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated); color: var(--text-secondary);
+  border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--accent);
 }
-.icon-tile-gold { background: var(--accent-gold-muted); color: var(--accent-gold); }
+.icon-tile-accent, .icon-tile-gold { background: var(--accent); color: var(--on-accent); }
 
-/* ─── Interactive tile (topic / module rows) ─────────────────────────────── */
+/* ─── Interactive tile ───────────────────────────────────────────────────── */
 .tile {
   display: flex; flex-direction: column; gap: var(--space-3);
   padding: var(--space-5); text-align: left; width: 100%;
   background: var(--bg-surface); color: inherit; font: inherit;
-  border: var(--hairline); border-radius: var(--radius-lg); cursor: pointer;
-  transition: border-color var(--duration-base), background var(--duration-base);
+  border: var(--hairline); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); cursor: pointer;
+  transition: border-color var(--duration-base), transform var(--duration-base) var(--ease-out-expo);
 }
-.tile:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
-.tile:hover .tile.panel-current:hover { border-color: var(--accent-gold); background: var(--bg-surface); }
-.tile-arrow { color: var(--accent-gold); transform: translateX(2px); }
-.tile.panel-current:hover { border-color: var(--accent-gold); background: var(--bg-surface); }
+.tile:hover { border-color: var(--border-accent); transform: translateY(-2px); }
+.tile:hover .tile-arrow { color: var(--accent); transform: translateX(2px); }
 .tile-arrow { color: var(--text-muted); transition: transform var(--duration-base) var(--ease-out-expo), color var(--duration-base); }
+.tile.panel-current:hover { border-color: var(--accent); }
 
 /* ─── Layout grids ───────────────────────────────────────────────────────── */
-.layout-main-aside { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-12); }
-.grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-4); }
-.split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+.layout-main-aside { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-8); }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--space-4); }
+.split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
 
-@media (max-width: 1024px) {
-  .layout-main-aside { grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
-}
+@media (max-width: 1100px) { .layout-main-aside { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .split-2 { grid-template-columns: 1fr; }
   :root { --display-lg: 2rem; --display-md: 1.5rem; }
@@ -141,7 +154,7 @@ button.row:disabled:hover { background: none; }
   }
   .mobile-tabbar a {
     flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 11px; color: var(--text-secondary); text-decoration: none; padding: 4px 0;
+    font-size: 11px; font-weight: 500; color: var(--text-secondary); text-decoration: none; padding: 4px 0;
   }
-  .mobile-tabbar a.active { color: var(--accent-gold); }
+  .mobile-tabbar a.active { color: var(--yellow); }
 }

@@ -1,78 +1,71 @@
 @import "tailwindcss";
 @import "./styles/design-system.css";
 
-/* ─── Design tokens (FRONTEND.md) ───────────────────────────────────────── */
+/* ─── Design tokens — see docs/DESIGN.md ───────────────────────────────────
+   Light theme on :root (default). [data-theme="dark"] redefines the SAME names for
+   AI-conversation surfaces, so components never branch on theme.               */
 :root {
-  /* Backgrounds */
-  --bg-base:        #0A0D14;
-  --bg-surface:     #111520;
-  --bg-elevated:    #181D2C;
-  --bg-glass:       rgba(255, 255, 255, 0.04);
-  --bg-glass-hover: rgba(255, 255, 255, 0.07);
+  /* Brand palette (fills; text on these is navy) */
+  --purple: #7650C9;  --navy: #202B50;  --cream: #FFF8EF;  --yellow: #FFD45C;
+  --mint:   #8BD6AE;  --pink: #F5B9DB;  --blue:  #69A9F5;  --orange: #F6A54A;
 
-  /* Accent — Gold */
-  --accent-gold:        #C9A84C;
-  --accent-gold-bright: #F0C96A;
-  --accent-gold-muted:  rgba(201, 168, 76, 0.15);
-  --accent-gold-glow:   rgba(201, 168, 76, 0.25);
-
-  /* Accent — Teal */
-  --accent-teal:        #2DD4BF;
-  --accent-teal-muted:  rgba(45, 212, 191, 0.12);
-  --accent-teal-glow:   rgba(45, 212, 191, 0.20);
+  /* Surfaces */
+  --bg-base:        #FFF8EF;
+  --bg-surface:     #FFFFFF;
+  --bg-elevated:    #F4EEFB;
+  --bg-glass:       rgba(32, 43, 80, 0.04);
+  --bg-glass-hover: rgba(32, 43, 80, 0.07);
 
   /* Text */
-  --text-primary:   #F0EDE6;
-  --text-secondary: #8A8FA8;
-  --text-muted:     #6E7491;
-  --text-inverse:   #0A0D14;
+  --text-primary:   #202B50;
+  --text-secondary: #4A5375;
+  --text-muted:     #6F7694;
+  --text-inverse:   #FFFFFF;
 
-  /* Skill colors */
-  --skill-speaking:      #C9A84C;
-  --skill-listening:     #2DD4BF;
-  --skill-grammar:       #818CF8;
-  --skill-pronunciation: #F472B6;
+  /* Accent (primary action, active state, progress) */
+  --accent:       #7650C9;
+  --accent-hover: #6440B5;
+  --accent-soft:  #EFE8FB;
+  --on-accent:    #FFFFFF;
 
-  /* Status */
-  --status-success: #34D399;
-  --status-warning: #FBBF24;
-  --status-error:   #F87171;
-  --status-info:    #60A5FA;
+  /* Skills */
+  --skill-speaking:      var(--mint);
+  --skill-listening:     var(--purple);
+  --skill-grammar:       var(--blue);
+  --skill-vocabulary:    var(--orange);
+  --skill-pronunciation: var(--pink);
+
+  /* Status (text-safe on light) */
+  --status-success: #23845A;
+  --status-warning: #B86E12;
+  --status-error:   #C93A3A;
+  --status-info:    #2F6FC4;
 
   /* Borders */
-  --border-subtle:  rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-strong:  rgba(255, 255, 255, 0.18);
-  --border-gold:    rgba(201, 168, 76, 0.35);
+  --border-subtle:  rgba(32, 43, 80, 0.08);
+  --border-default: rgba(32, 43, 80, 0.12);
+  --border-strong:  rgba(32, 43, 80, 0.22);
+  --border-accent:  rgba(118, 80, 201, 0.40);
 
-  /* Shadows */
-  --shadow-sm:   0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-md:   0 4px 16px rgba(0, 0, 0, 0.5);
-  --shadow-lg:   0 12px 40px rgba(0, 0, 0, 0.6);
-  --shadow-gold: 0 0 24px var(--accent-gold-glow);
-  --shadow-teal: 0 0 20px var(--accent-teal-glow);
+  /* Depth — one soft shadow; dark theme relies on borders */
+  --shadow-soft: 0 1px 2px rgba(32, 43, 80, 0.05), 0 8px 24px rgba(32, 43, 80, 0.06);
+  --shadow-sm:   0 1px 3px rgba(32, 43, 80, 0.08);
+  --shadow-md:   0 4px 16px rgba(32, 43, 80, 0.10);
+  --shadow-lg:   0 12px 40px rgba(32, 43, 80, 0.14);
 
   /* Radius */
-  --radius-sm:  6px;
-  --radius-md:  12px;
-  --radius-lg:  18px;
-  --radius-xl:  24px;
+  --radius-sm:  8px;
+  --radius-md:  14px;
+  --radius-lg:  20px;
+  --radius-xl:  28px;
   --radius-pill: 999px;
 
   /* Spacing */
-  --space-1:  4px;
-  --space-2:  8px;
-  --space-3:  12px;
-  --space-4:  16px;
-  --space-5:  20px;
-  --space-6:  24px;
-  --space-8:  32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
-  --space-20: 80px;
+  --space-1:  4px;  --space-2:  8px;  --space-3: 12px;  --space-4: 16px;
+  --space-5: 20px;  --space-6: 24px;  --space-8: 32px;  --space-10: 40px;
+  --space-12: 48px; --space-16: 64px; --space-20: 80px;
 
-  /* Transitions */
+  /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring:   cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-fast: 150ms;
@@ -80,32 +73,71 @@
   --duration-slow: 400ms;
 
   /* Typography */
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-body:    'DM Sans', system-ui, sans-serif;
-  --font-mono:    'DM Mono', 'Fira Code', monospace;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body:    'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, monospace;
 
-  /* Legacy compat (keeps old components working) */
-  --bg:         #0A0D14;
-  --surface:    #111520;
-  --surface2:   #181D2C;
-  --surface3:   #1e2534;
-  --border:     rgba(255,255,255,0.07);
-  --border2:    rgba(255,255,255,0.12);
-  --fg:         #F0EDE6;
-  --muted:      #6E7491;
-  --accent:     #C9A84C;
-  --accent-hi:  #F0C96A;
-  --accent-lo:  rgba(201, 168, 76, 0.15);
-  --green:      #34D399;
-  --yellow:     #FBBF24;
-  --danger:     #F87171;
-  --glass-bg:   rgba(17, 21, 32, 0.85);
-  --glass-border: rgba(255,255,255,0.10);
-  --r-lg: 18px;
-  --r-md: 12px;
-  --r-sm: 6px;
-  --font: 'DM Sans', system-ui, sans-serif;
-  --mono: 'DM Mono', 'Fira Code', monospace;
+  /* Legacy aliases — kept so untouched pages keep working. Do not use in new code. */
+  --accent-gold:        var(--accent);
+  --accent-gold-bright: var(--accent-hover);
+  --accent-gold-muted:  var(--accent-soft);
+  --accent-gold-glow:   rgba(118, 80, 201, 0.18);
+  --accent-teal:        var(--status-success);
+  --accent-teal-muted:  rgba(139, 214, 174, 0.25);
+  --accent-teal-glow:   rgba(139, 214, 174, 0.30);
+  --border-gold:        var(--border-accent);
+  --shadow-gold:        none;
+  --shadow-teal:        none;
+  --bg:         var(--bg-base);
+  --surface:    var(--bg-surface);
+  --surface2:   var(--bg-elevated);
+  --surface3:   var(--bg-elevated);
+  --border:     var(--border-subtle);
+  --border2:    var(--border-default);
+  --fg:         var(--text-primary);
+  --muted:      var(--text-muted);
+  --accent-hi:  var(--accent-hover);
+  --accent-lo:  var(--accent-soft);
+  --green:      var(--status-success);
+  --danger:     var(--status-error);
+  --glass-bg:   var(--bg-surface);
+  --glass-border: var(--border-default);
+  --r-lg: var(--radius-lg);
+  --r-md: var(--radius-md);
+  --r-sm: var(--radius-sm);
+  --font: var(--font-body);
+  --mono: var(--font-mono);
+}
+
+/* AI conversation surfaces */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-base:        #141A33;
+  --bg-surface:     #1C2443;
+  --bg-elevated:    #26305A;
+  --bg-glass:       rgba(255, 255, 255, 0.04);
+  --bg-glass-hover: rgba(255, 255, 255, 0.08);
+  --text-primary:   #F4F1FA;
+  --text-secondary: #B8BDD9;
+  --text-muted:     #8F95B8;
+  --text-inverse:   #160F2E;
+  --accent:       #A68BEE;
+  --accent-hover: #B9A2F3;
+  --accent-soft:  rgba(166, 139, 238, 0.16);
+  --on-accent:    #160F2E;
+  --skill-listening: #A68BEE;
+  --status-success: #7FD3A4;
+  --status-warning: #F6C35A;
+  --status-error:   #F48A8A;
+  --status-info:    #8DBDF7;
+  --border-subtle:  rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong:  rgba(255, 255, 255, 0.22);
+  --border-accent:  rgba(166, 139, 238, 0.45);
+  --shadow-soft: none;
+  --accent-gold-glow: rgba(166, 139, 238, 0.20);
+  background: var(--bg-base);
+  color: var(--text-primary);
 }
 
 *, *::before, *::after {
@@ -147,7 +179,7 @@ body {
 
 /* Focus visible */
 :focus-visible {
-  outline: 2px solid var(--accent-gold);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 4px;
 }
