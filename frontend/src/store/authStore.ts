@@ -34,7 +34,7 @@ function scheduleRefresh(expSeconds: number) {
   }, refreshIn);
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
+export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   profile: null,
   isAdmin: false,
@@ -58,23 +58,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   initialize: async () => {
-    // Try to refresh from HttpOnly cookie on load
-    const token = get().accessToken;
-    if (token) {
-      // Dev-login path: token already in memory
-      set({ isLoading: true });
-      try {
-        const profile = await getProfile(token);
-        set({ profile });
-      } catch {
-        set({ accessToken: null, profile: null });
-      } finally {
-        set({ isLoading: false });
-      }
-      return;
-    }
-
-    // Production path: refresh from cookie
+    // Restore session by refreshing from the HttpOnly cookie
     set({ isLoading: true });
     try {
       const { refreshAccessToken } = await import('../services/api');

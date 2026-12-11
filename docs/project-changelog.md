@@ -7,6 +7,9 @@
 
 ## [Unreleased]
 
+### Removed (2026-12-11)
+- **Security:** Dev login (`POST /auth/dev-login`, "Dev Login (skip Cognito)" button) and the unsigned-token / JWKS-failure bypass in backend `verify_token` and ws `_decode_token`. Real Cognito is now required in all environments; ws always checks `client_id`.
+
 ### Fixed — full-repo review (2026-12-11, plan `plans/261211-0205-review-fixes-critical-high/`)
 - **Critical:** Post-session pipeline never ran — no code sent `transcript_json`. WS now builds the transcript (USER + FINAL assistant text) and finalizes every session via internal `POST /sessions/{id}/end`; frontend no longer PATCHes session end.
 - **Critical (security):** Client could set its own XP via `PATCH /sessions/{id}` `xp_awarded`. Student PATCH now accepts only `ended_at` (server time); all XP flows through new `xp_ledger` (UNIQUE source key, `INSERT … ON CONFLICT DO NOTHING`, in-SQL increment).

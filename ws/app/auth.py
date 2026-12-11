@@ -30,11 +30,7 @@ _jwks_cache: dict[str, Any] | None = None
 
 
 async def fetch_jwks() -> None:
-    """Fetch JWKS from Cognito with 3 retries and exponential backoff.
-
-    In production mode, raises RuntimeError on failure (refusing startup).
-    In development mode, allows bypass but logs warning.
-    """
+    """Fetch JWKS from Cognito with 3 retries and exponential backoff. Raises on failure."""
     global _jwks_cache
     last_exc: Exception | None = None
 
@@ -50,13 +46,6 @@ async def fetch_jwks() -> None:
             last_exc = exc
             if attempt < 2:
                 await asyncio.sleep(2**attempt)
-
-    if settings.ENVIRONMENT == "development":
-        logger.warning(
-            "JWKS fetch failed in development mode — "
-            "token signature verification disabled."
-        )
-        return
 
     raise RuntimeError(
         f"Failed to fetch JWKS after 3 attempts: {last_exc}"
@@ -113,20 +102,8 @@ async def authenticate_websocket(websocket: WebSocket) -> dict[str, Any] | None:
 
 
 def _decode_token(token: str) -> dict[str, Any]:
-    """Decode and verify JWT. Dev bypass when _jwks_cache is None."""
+    """Decode and verify a Cognito access token against the cached JWKS."""
     if not _jwks_cache:
-        if settings.ENVIRONMENT == "development":
-            claims = jwt.decode(
-                token,
-                key=None,  # type: ignore[arg-type]
-                algorithms=["RS256"],
-                options={
-                    "verify_signature": False,
-                    "verify_exp": False,
-                    "verify_aud": False,
-                },
-            )
-            return claims
         raise RuntimeError("JWKS not cached — server not fully initialized")
 
     claims = jwt.decode(
@@ -140,6 +117,6 @@ def _decode_token(token: str) -> dict[str, Any]:
     # Verify this is an access token (not ID token) and matches our app client
     if claims.get("token_use") != "access":
         raise JWTError("Token is not an access token")
-    if settings.ENVIRONMENT != "development" and claims.get("client_id") != settings.COGNITO_APP_CLIENT_ID:
+    if claims.get("client_id") != settings.COGNITO_APP_CLIENT_ID:
         raise JWTError("Token client_id mismatch")
     return claims

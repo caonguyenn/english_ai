@@ -35,7 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 "Set a strong secret in .env before starting."
             )
 
-    # Fetch JWKS (raises in production on failure, warns in development)
+    # Fetch JWKS (raises on failure — no unverified-token fallback)
     logger.info("Fetching JWKS...")
     await fetch_jwks()
 

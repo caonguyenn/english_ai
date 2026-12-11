@@ -490,7 +490,7 @@ cd backend && python scripts/seed.py
 - **Audio validation**: reject WS connections immediately if audio is not exactly 16-bit PCM 16kHz mono.
 - **Level-up cooldown**: query all of `level_audit_log` for the student, not just the current module's entries.
 - **Student rows**: created by `POST /auth/register` after Cognito sign-in (no Lambda trigger). Without it, `/auth/me` returns 404.
-- **`ENVIRONMENT` defaults to `production`**: local dev must set `ENVIRONMENT=development` explicitly (enables unsigned dev tokens + `/auth/dev-login`). Non-dev startup refuses weak `INTERNAL_SECRET` or failed JWKS fetch.
+- **`ENVIRONMENT` defaults to `production`**: local dev sets `ENVIRONMENT=development` (only relaxes the `INTERNAL_SECRET` check). There is no dev-login/unsigned-token bypass — a real Cognito pool is required in every environment; startup fails if JWKS can't be fetched.
 - **Raw transcript in prompt**: never inject `transcript_json` directly — always use `summary_json`. Raw transcripts are too long.
 - **Null `stage_content`**: classes without seeded `stage_content` fall back to legacy single-stage behavior (jump directly to Stage 3). This is intentional.
 - **`mock_test` no `complete_class`**: scoring is post-session via Phase 1 analysis. The `tool_handler.py` guards `complete_class` to no-op for mock_test.

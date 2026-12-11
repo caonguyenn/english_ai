@@ -24,11 +24,7 @@ _jwks_cache: dict[str, Any] | None = None
 
 
 async def fetch_jwks() -> None:
-    """Fetch JWKS with 3 retries and exponential backoff.
-
-    Dev fallback: if Cognito is not configured and ENVIRONMENT=development,
-    logs a warning and leaves _jwks_cache as None — verify_token handles this.
-    """
+    """Fetch JWKS with 3 retries and exponential backoff. Raises on failure."""
     global _jwks_cache
     last_exc: Exception | None = None
 
@@ -44,14 +40,6 @@ async def fetch_jwks() -> None:
             last_exc = exc
             if attempt < 2:
                 await asyncio.sleep(2 ** attempt)
-
-    # All retries exhausted
-    if settings.ENVIRONMENT == "development":
-        logger.warning(
-            "JWKS fetch failed in development mode — token signature verification disabled. "
-            "Set COGNITO_USER_POOL_ID correctly to enable full auth."
-        )
-        return
 
     raise RuntimeError(f"Failed to fetch JWKS after 3 attempts: {last_exc}") from last_exc
 
@@ -71,29 +59,8 @@ def verify_token(token: str) -> dict[str, Any]:
     """Verify a Cognito AccessToken.
 
     Returns the decoded JWT payload.
-
-    Dev bypass: when _jwks_cache is None and ENVIRONMENT=development,
-    decodes the token WITHOUT signature verification so local dev works
-    without a real Cognito pool. NEVER reachable in production because
-    fetch_jwks raises on startup if JWKS cannot be loaded.
     """
     if not _jwks_cache:
-        if settings.ENVIRONMENT == "development":
-            try:
-                claims = jwt.decode(
-                    token,
-                    key=None,  # type: ignore[arg-type]
-                    algorithms=["RS256"],
-                    options={
-                        "verify_signature": False,
-                        "verify_exp": False,
-                        "verify_aud": False,
-                    },
-                )
-                # In dev bypass, skip token_use and client_id validation
-                return claims
-            except JWTError as exc:
-                raise HTTPException(status_code=401, detail="Invalid token format") from exc
         raise RuntimeError("JWKS not cached — server not fully initialized")
 
     try:
