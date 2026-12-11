@@ -36,11 +36,10 @@ export function MicButton({ phase, isConnecting, onClick }: Props) {
   const buttonStyle: React.CSSProperties = (() => {
     if (isListening) {
       return {
-        background: 'rgba(201, 168, 76, 0.15)',
-        border: '2px solid var(--accent-gold)',
-        boxShadow:
-          '0 0 0 8px rgba(201, 168, 76, 0.08), 0 0 0 16px rgba(201, 168, 76, 0.04)',
-        color: 'var(--accent-gold)',
+        background: 'var(--accent)',
+        border: '2px solid var(--accent)',
+        boxShadow: '0 0 0 8px var(--accent-soft), 0 0 0 16px var(--bg-glass)',
+        color: 'var(--on-accent)',
       };
     }
     if (isActive || isConnecting) {
@@ -52,10 +51,10 @@ export function MicButton({ phase, isConnecting, onClick }: Props) {
       };
     }
     return {
-      background: 'var(--bg-elevated)',
-      border: '2px solid var(--border-default)',
+      background: 'var(--accent)',
+      border: '2px solid var(--accent)',
       boxShadow: 'none',
-      color: 'var(--text-secondary)',
+      color: 'var(--on-accent)',
     };
   })();
 

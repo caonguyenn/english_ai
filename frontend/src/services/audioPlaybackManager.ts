@@ -16,6 +16,8 @@ export class AudioPlaybackManager {
   private ctx: AudioContext | null = null;
   private nextPlayAt = 0;
   private sources = new Set<AudioBufferSourceNode>();
+  private gain: GainNode | null = null;
+  private muted = false;
   private readonly sampleRate: number;
   private readonly createContext: () => AudioContext;
 
@@ -25,8 +27,23 @@ export class AudioPlaybackManager {
   }
 
   private getCtx(): AudioContext {
-    if (!this.ctx || this.ctx.state === 'closed') this.ctx = this.createContext();
+    if (!this.ctx || this.ctx.state === 'closed') {
+      this.ctx = this.createContext();
+      this.gain = this.ctx.createGain();
+      this.gain.gain.value = this.muted ? 0 : 1;
+      this.gain.connect(this.ctx.destination);
+    }
     return this.ctx;
+  }
+
+  /** Silence output without touching scheduling — the playback clock (and transcript sync) keep running. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.gain) this.gain.gain.value = muted ? 0 : 1;
+  }
+
+  isMuted(): boolean {
+    return this.muted;
   }
 
   /** Schedule one PCM16 chunk right after the previous one. */
@@ -40,7 +57,7 @@ export class AudioPlaybackManager {
 
     const src = ctx.createBufferSource();
     src.buffer = audioBuffer;
-    src.connect(ctx.destination);
+    src.connect(this.gain ?? ctx.destination);
 
     const start = Math.max(ctx.currentTime, this.nextPlayAt);
     src.start(start);
@@ -75,5 +92,6 @@ export class AudioPlaybackManager {
     this.flush();
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close();
     this.ctx = null;
+    this.gain = null;
   }
 }

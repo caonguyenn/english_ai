@@ -13,6 +13,12 @@ function fakeContext() {
     currentTime: 0,
     state: 'running',
     destination: {},
+    gainNodes: [] as { gain: { value: number } }[],
+    createGain() {
+      const g = { gain: { value: 1 }, connect() {} };
+      ctx.gainNodes.push(g);
+      return g;
+    },
     createBuffer: (_ch: number, length: number, rate: number) => ({ duration: length / rate, copyToChannel() {} }),
     createBufferSource() {
       const src = {
@@ -61,4 +67,22 @@ test('6. flush stops every scheduled source and resets the queue head', () => {
   m.flush();
   assert.equal(f.stopped(), 3);
   assert.deepEqual(m.enqueue(chunk(1)), { start: 0.4, end: 1.4 }, 'next response starts now, not after flushed audio');
+});
+
+test('mute zeroes output gain but keeps back-to-back scheduling, and survives context re-creation', () => {
+  const f = fakeContext();
+  const m = new AudioPlaybackManager(RATE, f.factory);
+  m.setMuted(true);
+  const a = m.enqueue(chunk(0.5));
+  const b = m.enqueue(chunk(0.5));
+  assert.deepEqual([a, b], [{ start: 0, end: 0.5 }, { start: 0.5, end: 1 }]);
+  assert.equal(f.ctx.gainNodes.at(-1)!.gain.value, 0);
+  m.setMuted(false);
+  assert.equal(f.ctx.gainNodes.at(-1)!.gain.value, 1);
+  m.setMuted(true);
+  m.close();
+  f.ctx.state = 'running';
+  m.enqueue(chunk(0.1)); // new context + gain inherits muted state
+  assert.equal(f.ctx.gainNodes.at(-1)!.gain.value, 0);
+  assert.equal(m.isMuted(), true);
 });

@@ -157,7 +157,7 @@ export default function MockTestSession() {
   const wsReady = sessionStore.wsConnected
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg-base)' }}>
+    <div data-theme="dark" style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg-base)' }}>
       <SessionBar title="IELTS Mock Test" xpEarned={0} onExit={handleExit} />
 
       {/* Part stepper */}

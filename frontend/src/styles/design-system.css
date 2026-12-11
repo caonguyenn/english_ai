@@ -10,12 +10,13 @@
   --display-sm: 1.375rem; /* 22 */
   --display-md: 1.75rem;  /* 28 */
   --display-lg: 2.5rem;   /* 40 */
-  --hairline: 1px solid var(--border-subtle);
 
   /* Soft tints for tinted cards / illustration backgrounds */
   --tint-purple: #EFE8FB; --tint-yellow: #FFF3CC; --tint-mint: #E3F5EA;
   --tint-pink:   #FCE9F3; --tint-blue:   #E4EFFD; --tint-orange: #FDEBD5;
 }
+/* Re-declared per scope so it re-resolves in dark. */
+:root, [data-theme="dark"] { --hairline: 1px solid var(--border-subtle); }
 [data-theme="dark"] {
   --tint-purple: rgba(166,139,238,.16); --tint-yellow: rgba(255,212,92,.14); --tint-mint: rgba(139,214,174,.14);
   --tint-pink:   rgba(245,185,219,.14); --tint-blue:   rgba(105,169,245,.14); --tint-orange: rgba(246,165,74,.14);
@@ -165,3 +166,4 @@ button.row:disabled:hover { background: none; }
 .card-brand .progress { background: rgba(255, 255, 255, 0.22); }
 .grow { flex: 1; }
 @media (max-width: 640px) { .hide-mobile { display: none !important; } }
+@media (max-width: 1100px) { .hide-narrow { display: none !important; } }

@@ -8,28 +8,17 @@ import { useTranscript } from '../../hooks/useTranscript';
 import { useAudioCapture } from '../../hooks/useAudioCapture';
 import { useAudioPlayback } from '../../hooks/useAudioPlayback';
 import { useTranscriptSync } from '../../hooks/useTranscriptSync';
-import { StatusIndicator } from '../../components/StatusIndicator';
-import { MicButton } from '../../components/MicButton';
+import AppShell from '../../components/layout/AppShell';
+import { ConversationView } from '../../components/conversation/ConversationView';
+import { useAuthStore } from '../../store/authStore';
 import SessionBar from '../../components/session/SessionBar';
 import SessionSummary from '../../components/session/SessionSummary';
-import type { PlaygroundTopic, Message } from '../../types';
+import type { PlaygroundTopic } from '../../types';
+import { viewOf } from './topic-catalog';
 
 interface SessionCreateResponse {
   id: string;
 }
-
-const TOPIC_EMOJIS: Record<string, string> = {
-  'nature-environment':   '🌿',
-  'family-relationships': '👨‍👩‍👧',
-  'travel-places':        '✈️',
-  'technology-science':   '🔬',
-  'food-culture':         '🍜',
-  'current-events':       '📰',
-  'health-wellbeing':     '💚',
-  'sports-hobbies':       '🏄',
-  'work-career':          '💼',
-  'animals-wildlife':     '🦋',
-};
 
 export default function PlaygroundSession() {
   const { topic: slug } = useParams<{ topic: string }>();
@@ -37,14 +26,16 @@ export default function PlaygroundSession() {
   const sessionStore = useSessionStore();
   const { messages, upsertMessage } = useTranscript();
   const { startCapture, stopCapture, isSpeaking } = useAudioCapture();
-  const { manager: playback, isPlaying, close } = useAudioPlayback();
+  const { manager: playback, isPlaying, close, setMuted } = useAudioPlayback();
+  const studentId = useAuthStore((st) => st.profile?.id);
   const sync = useTranscriptSync(playback, upsertMessage);
-  const transcriptRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<SessionWebSocket | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [sessionCreated, setSessionCreated] = useState(false);
   const [micActive, setMicActive] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
+  const [aiSpeaking, setAiSpeaking] = useState(false);
+  const [durationSeconds, setDurationSeconds] = useState(0);
   // Half-duplex gate — suppress mic while AI is speaking
   const aiSpeakingRef = useRef(false);
 
@@ -79,6 +70,7 @@ export default function PlaygroundSession() {
           ...sync.handlers,
           onAiSpeakingChange: (speaking) => {
             aiSpeakingRef.current = speaking;
+            setAiSpeaking(speaking);
           },
           onLevelUp: () => { /* playground sessions do not trigger level-up */ },
           onConnectionStatus: (status) => {
@@ -108,13 +100,6 @@ export default function PlaygroundSession() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic]);
 
-  // Auto-scroll transcript
-  useEffect(() => {
-    if (transcriptRef.current) {
-      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
-    }
-  }, [messages]);
-
   function handleMicToggle() {
     if (!sessionStore.wsConnected || connectionLost) return;
     if (micActive) {
@@ -135,6 +120,9 @@ export default function PlaygroundSession() {
   }
 
   function handleExit() {
+    const startedAt = useSessionStore.getState().startedAt;
+    const started = startedAt ? new Date(startedAt).getTime() : Date.now();
+    setDurationSeconds(Math.round((Date.now() - started) / 1000));
     setShowSummary(true);
   }
 
@@ -144,137 +132,41 @@ export default function PlaygroundSession() {
   }
 
   const wsReady = sessionStore.wsConnected;
-  const emoji = slug ? (TOPIC_EMOJIS[slug] ?? '💬') : '💬';
+  const view = topic ? viewOf(topic) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg-base)' }}>
+    <AppShell pageTitle="AI Conversation" theme="dark" fullBleed>
       <SessionBar
         title={topic?.title ?? 'Speaking Playground'}
         xpEarned={sessionStore.xpEarned}
         onExit={handleExit}
       />
-
-      <div
-        ref={transcriptRef}
-        aria-live="polite"
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '24px 40px',
-          background: 'var(--bg-base)',
-          scrollBehavior: 'smooth',
+      <ConversationView
+        studentId={studentId}
+        messages={messages}
+        wsReady={wsReady}
+        connectionLost={connectionLost}
+        micActive={micActive}
+        userSpeaking={isSpeaking}
+        aiSpeaking={aiSpeaking}
+        onMicToggle={handleMicToggle}
+        onMuteChange={setMuted}
+        intro={{
+          title: wsReady ? `Let's talk about ${topic?.title ?? 'anything'}` : 'Getting your coach ready…',
+          prompt: view ? <>Tap the mic and say hello. Your coach might start with: “{view.starter}”</> : undefined,
         }}
-      >
-        {messages.length === 0 && (
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '100%',
-            gap: 12,
-          }}>
-            <div style={{ fontSize: 56 }}>{emoji}</div>
-            <p style={{ fontSize: '1.125rem', color: 'var(--text-secondary)' }}>
-              {wsReady ? 'Ready — start speaking!' : 'Session starting…'}
-            </p>
-            {topic && (
-              <p style={{ fontSize: 14, color: 'var(--text-muted)', maxWidth: 400, textAlign: 'center', lineHeight: 1.5 }}>
-                {topic.description}
-              </p>
-            )}
-          </div>
-        )}
-        {messages.map((msg) => (
-          <TranscriptBubble key={msg.id} message={msg} />
-        ))}
-      </div>
-
-      <div style={{
-        flexShrink: 0,
-        background: 'var(--bg-surface)',
-        borderTop: '1px solid var(--border-subtle)',
-        padding: '20px 40px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 32,
-      }}>
-        {connectionLost ? (
-          <div style={{
-            padding: '12px 24px',
-            background: 'var(--bg-elevated)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 'var(--radius-md)',
-            color: 'var(--text-secondary)',
-            fontSize: 14,
-          }}>
-            Session ended — connection lost
-          </div>
-        ) : (
-          <>
-            <StatusIndicator
-              status={wsReady ? 'connected' : 'connecting'}
-              phase={isSpeaking ? 'listening' : 'idle'}
-            />
-            <MicButton
-              phase={micActive ? 'listening' : 'idle'}
-              isConnecting={!wsReady}
-              onClick={handleMicToggle}
-            />
-          </>
-        )}
-        <div style={{ width: 120, color: 'var(--text-muted)', fontSize: 12 }}>
-          {!wsReady && 'Connecting…'}
-          {wsReady && micActive && 'Listening…'}
-        </div>
-      </div>
+      />
 
       {showSummary && (
         <SessionSummary
-          durationSeconds={0}
+          durationSeconds={durationSeconds}
           xpEarned={sessionStore.xpEarned}
           ctaLabel="Back to Playground"
           onClose={handleSummaryClose}
+          sessionId={sessionStore.sessionId ?? undefined}
+          studentId={studentId}
         />
       )}
-    </div>
-  );
-}
-
-function TranscriptBubble({ message }: { message: Message }) {
-  const isAI = message.role === 'ASSISTANT';
-  return (
-    <div
-      className="msg-in"
-      style={{
-        display: 'flex',
-        justifyContent: isAI ? 'flex-start' : 'flex-end',
-        marginBottom: 16,
-      }}
-    >
-      <div style={{
-        maxWidth: '65%',
-        background: isAI ? 'var(--bg-surface)' : 'var(--accent-gold-muted)',
-        border: `1px solid ${isAI ? 'var(--border-subtle)' : 'var(--border-gold)'}`,
-        borderRadius: isAI ? '4px 16px 16px 16px' : '16px 4px 16px 16px',
-        padding: '12px 16px',
-        fontFamily: isAI ? 'var(--font-body)' : 'var(--font-mono)',
-        fontSize: 15,
-        lineHeight: 1.6,
-        color: 'var(--text-primary)',
-      }}>
-        {message.content}
-        {message.isStreaming && <span className="blink" style={{ marginLeft: 2 }}>▍</span>}
-        <div style={{
-          fontSize: 11,
-          color: 'var(--text-muted)',
-          marginTop: 4,
-          textAlign: isAI ? 'left' : 'right',
-        }}>
-          {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </div>
-      </div>
-    </div>
+    </AppShell>
   );
 }

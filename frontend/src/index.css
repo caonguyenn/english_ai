@@ -77,36 +77,6 @@
   --font-body:    'Plus Jakarta Sans', system-ui, sans-serif;
   --font-mono:    'JetBrains Mono', ui-monospace, monospace;
 
-  /* Legacy aliases — kept so untouched pages keep working. Do not use in new code. */
-  --accent-gold:        var(--accent);
-  --accent-gold-bright: var(--accent-hover);
-  --accent-gold-muted:  var(--accent-soft);
-  --accent-gold-glow:   rgba(118, 80, 201, 0.18);
-  --accent-teal:        var(--status-success);
-  --accent-teal-muted:  rgba(139, 214, 174, 0.25);
-  --accent-teal-glow:   rgba(139, 214, 174, 0.30);
-  --border-gold:        var(--border-accent);
-  --shadow-gold:        none;
-  --shadow-teal:        none;
-  --bg:         var(--bg-base);
-  --surface:    var(--bg-surface);
-  --surface2:   var(--bg-elevated);
-  --surface3:   var(--bg-elevated);
-  --border:     var(--border-subtle);
-  --border2:    var(--border-default);
-  --fg:         var(--text-primary);
-  --muted:      var(--text-muted);
-  --accent-hi:  var(--accent-hover);
-  --accent-lo:  var(--accent-soft);
-  --green:      var(--status-success);
-  --danger:     var(--status-error);
-  --glass-bg:   var(--bg-surface);
-  --glass-border: var(--border-default);
-  --r-lg: var(--radius-lg);
-  --r-md: var(--radius-md);
-  --r-sm: var(--radius-sm);
-  --font: var(--font-body);
-  --mono: var(--font-mono);
 }
 
 /* AI conversation surfaces */
@@ -138,6 +108,41 @@
   --accent-gold-glow: rgba(166, 139, 238, 0.20);
   background: var(--bg-base);
   color: var(--text-primary);
+}
+
+/* Aliases are declared for both scopes so var() re-resolves inside [data-theme="dark"]
+   (a custom property referencing another resolves where it is declared). */
+:root, [data-theme="dark"] {
+  /* Legacy aliases — kept so untouched pages keep working. Do not use in new code. */
+  --accent-gold:        var(--accent);
+  --accent-gold-bright: var(--accent-hover);
+  --accent-gold-muted:  var(--accent-soft);
+  --accent-gold-glow:   rgba(118, 80, 201, 0.18);
+  --accent-teal:        var(--status-success);
+  --accent-teal-muted:  rgba(139, 214, 174, 0.25);
+  --accent-teal-glow:   rgba(139, 214, 174, 0.30);
+  --border-gold:        var(--border-accent);
+  --shadow-gold:        none;
+  --shadow-teal:        none;
+  --bg:         var(--bg-base);
+  --surface:    var(--bg-surface);
+  --surface2:   var(--bg-elevated);
+  --surface3:   var(--bg-elevated);
+  --border:     var(--border-subtle);
+  --border2:    var(--border-default);
+  --fg:         var(--text-primary);
+  --muted:      var(--text-muted);
+  --accent-hi:  var(--accent-hover);
+  --accent-lo:  var(--accent-soft);
+  --green:      var(--status-success);
+  --danger:     var(--status-error);
+  --glass-bg:   var(--bg-surface);
+  --glass-border: var(--border-default);
+  --r-lg: var(--radius-lg);
+  --r-md: var(--radius-md);
+  --r-sm: var(--radius-sm);
+  --font: var(--font-body);
+  --mono: var(--font-mono);
 }
 
 *, *::before, *::after {

@@ -174,7 +174,7 @@ export default function PlacementSession() {
   const wsReady = sessionStore.wsConnected;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg-base)' }}>
+    <div data-theme="dark" style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg-base)' }}>
       {/* Session bar */}
       <div style={{
         height: 64,

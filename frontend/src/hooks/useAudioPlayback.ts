@@ -15,5 +15,6 @@ export function useAudioPlayback() {
     clearQueue: () => manager.flush(),
     isPlaying: () => manager.isPlaying(),
     close: () => manager.close(),
+    setMuted: (muted: boolean) => manager.setMuted(muted),
   }), [manager]);
 }

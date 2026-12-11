@@ -19,6 +19,9 @@ Friendly · Approachable · Encouraging · Personalized · Playful but professio
 
 Both themes define the **same token names**; components never branch on theme.
 
+> Gotcha: a token that references another (`--x: var(--y)`) resolves where it is declared. Such tokens
+> (legacy aliases, `--hairline`) are declared on `:root, [data-theme="dark"]` so they re-resolve in dark scope.
+
 ## Colour tokens
 | Token | Light | Dark | Use |
 |---|---|---|---|
