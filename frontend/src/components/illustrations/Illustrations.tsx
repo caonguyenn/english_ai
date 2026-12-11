@@ -27,7 +27,7 @@ export function SummitMascot({ size = 180 }: { size?: number }) {
         <line x1={128} y1={30} x2={128} y2={92} stroke="#202B50" strokeWidth={3} strokeLinecap="round" />
         <path d="M129 32 L156 40 L129 50 Z" fill="#F6A54A" />
       </svg>
-      <div style={{ position: 'absolute', left: size * 0.36, top: size * 0.12 }}>
+      <div style={{ position: 'absolute', left: size * 0.14, top: -size * 0.05 }}>
         <Mascot expression="celebrating" size={size * 0.5} />
       </div>
     </div>
