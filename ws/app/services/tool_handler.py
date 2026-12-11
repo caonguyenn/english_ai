@@ -1,14 +1,7 @@
-"""NovaSonic tool execution — record_skill_score and trigger_level_up.
+"""NovaSonic tool execution — record_skill_score, complete_class, trigger_level_up, show_cue_card.
 
-Persists data via REST API calls:
-  - record_skill_score  → POST /sessions/{id}/scores  (student token)
-  - trigger_level_up    → POST /sessions/{id}/level-up (X-Internal-Secret header)
-
+Persists data via REST API calls using X-Internal-Secret header.
 Never raises — returns {"error": "..."} on failure so NovaSonic can continue.
-
-Red Team Fix #14: Cognito access tokens expire in 1 hr. Sessions are expected
-< 45 min (enforced by session timeout on WS server). Token refresh is deferred
-to a future phase.
 """
 import logging
 from collections.abc import Awaitable, Callable
@@ -23,9 +16,9 @@ REST_BASE = f"{settings.REST_BASE_URL}/api/v1"
 
 _VALID_SKILLS = frozenset({"speaking", "listening", "grammar", "pronunciation", "vocabulary"})
 
-# Async callback type: called when a level-up is approved so the WS route can
-# forward the event to the frontend without coupling bedrock_stream to the WS.
-LevelUpCallback = Callable[[dict], Awaitable[None]]
+# Async callback type: called when a level-up is approved or cue card shown
+# so the WS route can forward events to the frontend without coupling bedrock_stream to the WS.
+EventCallback = Callable[[dict], Awaitable[None]]
 
 
 class ToolHandler:
@@ -38,8 +31,9 @@ class ToolHandler:
         session_type: str,
         ref_id: str | None,
         token: str,
-        on_level_up: LevelUpCallback | None = None,
-        on_complete: LevelUpCallback | None = None,
+        on_level_up: EventCallback | None = None,
+        on_complete: EventCallback | None = None,
+        on_cue_card: EventCallback | None = None,
     ) -> None:
         self.student_sub = student_sub
         self.session_id = session_id
@@ -48,6 +42,7 @@ class ToolHandler:
         self.token = token
         self.on_level_up = on_level_up
         self.on_complete = on_complete
+        self.on_cue_card = on_cue_card
         self.recorded_scores: list[dict] = []
 
     async def process_tool(self, tool_name: str, tool_input: dict) -> dict:
@@ -58,27 +53,37 @@ class ToolHandler:
             return await self._complete_class(tool_input)
         if tool_name == "trigger_level_up":
             return await self._trigger_level_up(tool_input)
+        if tool_name == "show_cue_card":
+            return await self._show_cue_card(tool_input)
         logger.warning("Unknown tool called: %s", tool_name)
         return {"error": f"Unknown tool: {tool_name}"}
 
     async def _record_skill_score(self, input_data: dict) -> dict:
-        """Persist skill score via REST POST /sessions/{id}/scores."""
+        """Persist skill score via REST POST /sessions/{id}/scores (internal secret)."""
         skill = input_data.get("skill")
         score = input_data.get("score")
         notes = input_data.get("notes", "")
 
         if skill not in _VALID_SKILLS:
             return {"error": f"Invalid skill: {skill}"}
+        # Accept floats that are whole numbers (e.g. 85.0)
+        if isinstance(score, float) and score.is_integer():  # is_integer is nan/inf-safe
+            score = int(score)
         if not isinstance(score, int) or not (0 <= score <= 100):
             return {"error": f"Invalid score: {score}"}
 
-        headers = {"Authorization": f"Bearer {self.token}"}
+        internal_headers = {"X-Internal-Secret": settings.INTERNAL_SECRET}
         try:
             async with httpx.AsyncClient(base_url=REST_BASE, timeout=5.0) as client:
                 resp = await client.post(
                     f"/sessions/{self.session_id}/scores",
-                    json={"skill": skill, "score": score, "notes": notes},
-                    headers=headers,
+                    json={
+                        "student_sub": self.student_sub,
+                        "skill": skill,
+                        "score": score,
+                        "notes": notes,
+                    },
+                    headers=internal_headers,
                 )
             if resp.status_code in (200, 201):
                 self.recorded_scores.append(
@@ -171,3 +176,24 @@ class ToolHandler:
         except Exception as exc:
             logger.error("trigger_level_up failed: %s", exc)
             return {"error": str(exc)}
+
+    async def _show_cue_card(self, input_data: dict) -> dict:
+        """Forward cue card to frontend via callback (mock_test only)."""
+        if self.session_type != "mock_test":
+            return {"error": "show_cue_card is only valid for mock_test sessions"}
+
+        topic = input_data.get("topic", "")
+        bullets = input_data.get("bullets", [])
+
+        if not topic or not bullets:
+            return {"error": "topic and bullets required"}
+
+        if self.on_cue_card:
+            try:
+                await self.on_cue_card({"topic": topic, "bullets": bullets})
+                logger.info("Cue card shown — session=%s topic=%s", self.session_id, topic)
+            except Exception as cb_exc:
+                logger.error("on_cue_card callback failed: %s", cb_exc)
+                return {"error": f"Callback failed: {cb_exc}"}
+
+        return {"status": "shown"}

@@ -8,10 +8,11 @@ class Settings(BaseSettings):
     COGNITO_APP_CLIENT_ID: str = ""
     AWS_REGION: str = "us-east-1"
     BEDROCK_MODEL_ID: str = "amazon.nova-sonic-v1:0"
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str = "production"
     INTERNAL_SECRET: str = ""
     REST_BASE_URL: str = "http://localhost:8000"
     WS_PORT: int = 8080
+    SESSION_ROTATE_SECONDS: int = 360  # + ≤70s turn-boundary wait stays under Nova Sonic 8-min cap
 
     model_config = {"env_file": "../.env", "extra": "ignore"}
 

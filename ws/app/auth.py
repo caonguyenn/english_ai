@@ -6,6 +6,7 @@ first, then wait up to 5 s for the auth message before proceeding.
 import asyncio
 import json
 import logging
+import uuid
 from typing import Any
 
 import httpx
@@ -31,8 +32,8 @@ _jwks_cache: dict[str, Any] | None = None
 async def fetch_jwks() -> None:
     """Fetch JWKS from Cognito with 3 retries and exponential backoff.
 
-    Dev fallback: if fetch fails and ENVIRONMENT=development, leaves
-    _jwks_cache as None — authenticate_websocket handles the bypass.
+    In production mode, raises RuntimeError on failure (refusing startup).
+    In development mode, allows bypass but logs warning.
     """
     global _jwks_cache
     last_exc: Exception | None = None
@@ -65,7 +66,7 @@ async def fetch_jwks() -> None:
 async def authenticate_websocket(websocket: WebSocket) -> dict[str, Any] | None:
     """Wait for first auth message and validate the JWT.
 
-    Expected message: {"type": "auth", "token": "<AccessToken>", "session_id": 42}
+    Expected message: {"type": "auth", "token": "<AccessToken>", "session_id": "<uuid>"}
 
     Returns extended JWT payload (claims + "_session_id") on success.
     Closes the connection with code 1008 and returns None on failure.
@@ -89,8 +90,11 @@ async def authenticate_websocket(websocket: WebSocket) -> dict[str, Any] | None:
         await websocket.close(code=1008, reason="Auth message required")
         return None
 
-    if not msg.get("session_id"):
-        await websocket.close(code=1008, reason="session_id required")
+    try:
+        # Canonical UUID only — the value is interpolated into REST paths (no "../" or "?x=")
+        msg["session_id"] = str(uuid.UUID(str(msg.get("session_id", ""))))
+    except ValueError:
+        await websocket.close(code=1008, reason="session_id must be a UUID")
         return None
 
     token: str = msg["token"]
@@ -112,7 +116,7 @@ def _decode_token(token: str) -> dict[str, Any]:
     """Decode and verify JWT. Dev bypass when _jwks_cache is None."""
     if not _jwks_cache:
         if settings.ENVIRONMENT == "development":
-            return jwt.decode(
+            claims = jwt.decode(
                 token,
                 key=None,  # type: ignore[arg-type]
                 algorithms=["RS256"],
@@ -122,13 +126,20 @@ def _decode_token(token: str) -> dict[str, Any]:
                     "verify_aud": False,
                 },
             )
+            return claims
         raise RuntimeError("JWKS not cached — server not fully initialized")
 
-    return jwt.decode(
+    claims = jwt.decode(
         token,
         _jwks_cache,
         algorithms=["RS256"],
-        audience=settings.COGNITO_APP_CLIENT_ID,
+        audience=None,  # Access tokens have no aud claim
         issuer=ISSUER,
         options={"verify_at_hash": False, "verify_exp": True},
     )
+    # Verify this is an access token (not ID token) and matches our app client
+    if claims.get("token_use") != "access":
+        raise JWTError("Token is not an access token")
+    if settings.ENVIRONMENT != "development" and claims.get("client_id") != settings.COGNITO_APP_CLIENT_ID:
+        raise JWTError("Token client_id mismatch")
+    return claims

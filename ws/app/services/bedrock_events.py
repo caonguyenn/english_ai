@@ -5,7 +5,7 @@ import json
 # Tool definitions registered once per session in promptStart
 # ---------------------------------------------------------------------------
 # NovaSonic requires inputSchema.json to be a JSON *string*, not a nested object.
-TOOLS = [
+BASE_TOOLS = [
     {
         "toolSpec": {
             "name": "record_skill_score",
@@ -92,6 +92,41 @@ TOOLS = [
     },
 ]
 
+CUE_CARD_TOOL = {
+    "toolSpec": {
+        "name": "show_cue_card",
+        "description": (
+            "Display the IELTS Part 2 cue card to the student. "
+            "Call this in Part 2 after saying 'I'm going to give you a topic' and before the prep timer."
+        ),
+        "inputSchema": {
+            "json": json.dumps({
+                "type": "object",
+                "properties": {
+                    "topic": {
+                        "type": "string",
+                        "description": "The main cue card topic/question",
+                    },
+                    "bullets": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "3 bullet points (what to include)",
+                    },
+                },
+                "required": ["topic", "bullets"],
+            })
+        },
+    }
+}
+
+
+def get_tools(session_type: str) -> list[dict]:
+    """Return tools list based on session type. Mock tests include cue_card."""
+    if session_type == "mock_test":
+        return BASE_TOOLS + [CUE_CARD_TOOL]
+    return BASE_TOOLS
+
+
 SESSION_START = json.dumps(
     {
         "event": {
@@ -109,7 +144,8 @@ SESSION_START = json.dumps(
 SESSION_END = json.dumps({"event": {"sessionEnd": {}}})
 
 
-def prompt_start(prompt_name: str) -> str:
+def prompt_start(prompt_name: str, tools: list[dict]) -> str:
+    """Create promptStart event with the given tools list."""
     return json.dumps(
         {
             "event": {
@@ -126,7 +162,7 @@ def prompt_start(prompt_name: str) -> str:
                         "audioType": "SPEECH",
                     },
                     "toolUseOutputConfiguration": {"mediaType": "application/json"},
-                    "toolConfiguration": {"tools": TOOLS},
+                    "toolConfiguration": {"tools": tools},
                 }
             }
         }
