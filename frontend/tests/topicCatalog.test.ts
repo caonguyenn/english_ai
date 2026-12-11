@@ -9,7 +9,7 @@ const topic = (slug: string, band: number | null = null, description: string | n
 test('viewOf falls back to catalog when API fields are null, and prefers API values', () => {
   const fallback = viewOf(topic('current-events'));
   assert.equal(fallback.band, 7);
-  assert.equal(fallback.theme, 'Ideas & issues');
+  assert.equal(fallback.theme, 'Society');
   assert.ok(fallback.blurb.length > 0);
 
   const api = viewOf(topic('current-events', 4, 'From the API'));

@@ -9,7 +9,7 @@ import type { PlaygroundTopic } from '../../types';
  * The API's description / difficulty_band are nullable and currently unseeded, so these
  * act as fallbacks; API values win when present.
  */
-export const THEMES = ['Everyday life', 'The wider world', 'Ideas & issues', 'More topics'] as const;
+export const THEMES = ['Daily life', 'Interests', 'Society', 'Travel', 'More topics'] as const;
 export type Theme = (typeof THEMES)[number];
 
 interface CatalogEntry {
@@ -21,16 +21,16 @@ interface CatalogEntry {
 }
 
 const CATALOG: Record<string, CatalogEntry> = {
-  'family-relationships': { icon: Users, theme: 'Everyday life', band: 4, blurb: 'The people closest to you — family habits, friendships and how they change.', starter: 'Who in your family are you most like, and how?' },
-  'food-culture': { icon: UtensilsCrossed, theme: 'Everyday life', band: 4, blurb: 'Favourite dishes, eating out and the traditions behind what we cook.', starter: 'Describe a meal that reminds you of home.' },
-  'health-wellbeing': { icon: HeartPulse, theme: 'Everyday life', band: 5, blurb: 'Sleep, exercise, stress and the routines that keep you well.', starter: 'What does a healthy week look like for you?' },
-  'sports-hobbies': { icon: Bike, theme: 'Everyday life', band: 4, blurb: 'What you do for fun, and why it matters to you.', starter: 'Tell me about a hobby you picked up recently.' },
-  'travel-places': { icon: Plane, theme: 'The wider world', band: 5, blurb: 'Trips you have taken, places you dream of and getting around.', starter: 'Where would you go tomorrow if you could?' },
-  'nature-environment': { icon: Leaf, theme: 'The wider world', band: 6, blurb: 'Climate, cities and green spaces — and what we owe the planet.', starter: 'Should individuals or governments do more for the environment?' },
-  'animals-wildlife': { icon: Bird, theme: 'The wider world', band: 5, blurb: 'Pets, wild animals and our place alongside them.', starter: 'Is it right to keep animals in zoos?' },
-  'technology-science': { icon: FlaskConical, theme: 'Ideas & issues', band: 6, blurb: 'Gadgets, AI and discoveries that shape how we live.', starter: 'Which invention has changed your daily life the most?' },
-  'current-events': { icon: Newspaper, theme: 'Ideas & issues', band: 7, blurb: 'Discuss the news, share opinions and back them up.', starter: 'What story in the news caught your attention this week?' },
-  'work-career': { icon: Briefcase, theme: 'Ideas & issues', band: 6, blurb: 'Jobs, ambitions, interviews and the future of work.', starter: 'What would your ideal job look like in ten years?' },
+  'family-relationships': { icon: Users, theme: 'Daily life', band: 4, blurb: 'The people closest to you — family habits, friendships and how they change.', starter: 'Who in your family are you most like, and how?' },
+  'food-culture': { icon: UtensilsCrossed, theme: 'Daily life', band: 4, blurb: 'Favourite dishes, eating out and the traditions behind what we cook.', starter: 'Describe a meal that reminds you of home.' },
+  'health-wellbeing': { icon: HeartPulse, theme: 'Daily life', band: 5, blurb: 'Sleep, exercise, stress and the routines that keep you well.', starter: 'What does a healthy week look like for you?' },
+  'sports-hobbies': { icon: Bike, theme: 'Interests', band: 4, blurb: 'What you do for fun, and why it matters to you.', starter: 'Tell me about a hobby you picked up recently.' },
+  'travel-places': { icon: Plane, theme: 'Travel', band: 5, blurb: 'Trips you have taken, places you dream of and getting around.', starter: 'Where would you go tomorrow if you could?' },
+  'nature-environment': { icon: Leaf, theme: 'Society', band: 6, blurb: 'Climate, cities and green spaces — and what we owe the planet.', starter: 'Should individuals or governments do more for the environment?' },
+  'animals-wildlife': { icon: Bird, theme: 'Interests', band: 5, blurb: 'Pets, wild animals and our place alongside them.', starter: 'Is it right to keep animals in zoos?' },
+  'technology-science': { icon: FlaskConical, theme: 'Interests', band: 6, blurb: 'Gadgets, AI and discoveries that shape how we live.', starter: 'Which invention has changed your daily life the most?' },
+  'current-events': { icon: Newspaper, theme: 'Society', band: 7, blurb: 'Discuss the news, share opinions and back them up.', starter: 'What story in the news caught your attention this week?' },
+  'work-career': { icon: Briefcase, theme: 'Society', band: 6, blurb: 'Jobs, ambitions, interviews and the future of work.', starter: 'What would your ideal job look like in ten years?' },
 };
 
 export interface TopicView {
